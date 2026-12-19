@@ -82,12 +82,28 @@ export interface DraftPickSlot {
 }
 
 export interface DraftStyleConfig {
+  presetId: string;
   fontFamily: string;
   bgColor: string;
+  bgOpacity: number;
+  cardColor: string;
   borderColor: string;
+  borderWidth: number;
+  borderRadius: number;
+  textColor: string;
+  dockHeight: number;
   showPlayerNames: boolean;
   showLaneBadges: boolean;
+  showRoleLabels: boolean;
   showBansInPostDraft: boolean;
+  enableVoiceLines: boolean;
+  voiceVolume: number;
+  draftFrameUrl: string;
+  draftFrameOpacity: number;
+  draftFrameFit: 'cover' | 'contain' | 'fill';
+  postDraftFrameUrl: string;
+  postDraftFrameOpacity: number;
+  postDraftFrameFit: 'cover' | 'contain' | 'fill';
   customHeroImages: Record<string, string>;
   customCss: string;
 }
@@ -105,7 +121,14 @@ export interface DraftData {
   bluePicks: DraftPickSlot[];
   redPicks: DraftPickSlot[];
   globalBans: string[];
+  lastPickedHeroId: string;
+  lastPickedAt: number;
   style: DraftStyleConfig;
+}
+
+export interface HeroMediaCatalog {
+  portraits: Record<string, string>;
+  voicelines: Record<string, string>;
 }
 
 export interface OverlayState {

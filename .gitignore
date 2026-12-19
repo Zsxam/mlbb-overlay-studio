@@ -3,6 +3,10 @@ dist/
 data/state.json
 data/uploads/*
 !data/uploads/.gitkeep
+data/heroes/*
+!data/heroes/.gitkeep
+data/voicelines/*
+!data/voicelines/.gitkeep
 .env
 *.log
 .DS_Store

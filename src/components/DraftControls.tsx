@@ -8,29 +8,24 @@ import {
   Play,
   RotateCcw,
   Search,
-  SlidersHorizontal,
   Trash2,
   Upload,
+  Volume2,
   X,
 } from 'lucide-react';
 import { getHeroById, HERO_CATALOG, ROLE_COLORS, type HeroRole } from '@shared/heroes';
-import type { DraftData, DraftPickSlot, LaneRole, MatchData } from '@shared/types';
+import type { DraftData, DraftPickSlot, HeroMediaCatalog, LaneRole, MatchData } from '@shared/types';
 
 interface DraftControlsProps {
   match: MatchData;
   draft: DraftData;
+  heroMedia: HeroMediaCatalog;
   onUpdateDraft: (patch: Partial<DraftData>) => void;
   onUploadImage: (file: File) => Promise<string>;
 }
 
 const ROLES: ('All' | HeroRole)[] = ['All', 'Tank', 'Fighter', 'Assassin', 'Mage', 'Marksman', 'Support'];
 const LANES: LaneRole[] = ['EXP', 'Jungle', 'Mid', 'Gold', 'Roam'];
-const DRAFT_FONTS = [
-  { label: 'Rajdhani (Esports)', value: "'Rajdhani', sans-serif" },
-  { label: 'Barlow Condensed', value: "'Barlow Condensed', sans-serif" },
-  { label: 'Orbitron (Cyber)', value: "'Orbitron', sans-serif" },
-  { label: 'Plus Jakarta Sans', value: "'Plus Jakarta Sans', sans-serif" },
-];
 
 function getRemainingTimer(draft: DraftData): number {
   if (!draft.timerRunning) return draft.timerSeconds;
@@ -41,12 +36,20 @@ function getRemainingTimer(draft: DraftData): number {
 export const DraftControls: React.FC<DraftControlsProps> = ({
   match,
   draft,
+  heroMedia,
   onUpdateDraft,
   onUploadImage,
 }) => {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'All' | HeroRole>('All');
-  const [showStyle, setShowStyle] = useState(false);
+
+  const playVoicePreview = (heroId: string) => {
+    const url = heroMedia.voicelines[heroId];
+    if (!url) return;
+    const audio = new Audio(url);
+    audio.volume = Math.max(0, Math.min(1, draft.style.voiceVolume ?? 0.8));
+    void audio.play().catch(() => {});
+  };
 
   const banCount = draft.banMode === 6 ? 3 : 5;
 
@@ -90,6 +93,8 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
       onUpdateDraft({
         [key]: nextPicks,
         activeSlotIndex: nextEmpty !== -1 ? nextEmpty : draft.activeSlotIndex,
+        lastPickedHeroId: heroId,
+        lastPickedAt: Date.now(),
       });
     }
   };
@@ -302,6 +307,23 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
 
                 {slot.heroId && (
                   <>
+                    {heroMedia.voicelines[slot.heroId] && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          playVoicePreview(slot.heroId);
+                          onUpdateDraft({
+                            lastPickedHeroId: slot.heroId,
+                            lastPickedAt: Date.now(),
+                          });
+                        }}
+                        title={`Play ${hero?.name ?? slot.heroId} voiceline`}
+                        className="p-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] text-[var(--text-muted)] hover:text-[var(--accent-primary)] cursor-pointer"
+                      >
+                        <Volume2 size={12} />
+                      </button>
+                    )}
                     <label
                       onClick={(e) => e.stopPropagation()}
                       title={`Upload custom portrait for ${hero?.name ?? slot.heroId}`}
@@ -420,18 +442,6 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setShowStyle((v) => !v)}
-            className={`studio-focus inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
-              showStyle
-                ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border-[var(--accent-primary)]/30'
-                : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border-[var(--border-subtle)]'
-            }`}
-          >
-            <SlidersHorizontal size={13} />
-            Style
-          </button>
-          <button
-            type="button"
             onClick={handleSwapDraft}
             className="studio-focus inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
           >
@@ -457,64 +467,6 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
           </button>
         </div>
       </section>
-
-      {/* Collapsible Draft & Post-Draft Style Bar */}
-      {showStyle && (
-        <section className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 flex flex-wrap items-center gap-4">
-          <label className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
-            Font
-            <select
-              value={draft.style.fontFamily}
-              onChange={(e) =>
-                onUpdateDraft({ style: { ...draft.style, fontFamily: e.target.value } })
-              }
-              className="studio-focus px-2.5 py-1.5 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]"
-            >
-              {DRAFT_FONTS.map((f) => (
-                <option key={f.value} value={f.value}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={draft.style.showPlayerNames}
-              onChange={(e) =>
-                onUpdateDraft({ style: { ...draft.style, showPlayerNames: e.target.checked } })
-              }
-              className="accent-[var(--accent-primary)]"
-            />
-            Player Names
-          </label>
-
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={draft.style.showLaneBadges}
-              onChange={(e) =>
-                onUpdateDraft({ style: { ...draft.style, showLaneBadges: e.target.checked } })
-              }
-              className="accent-[var(--accent-primary)]"
-            />
-            Lane Badges
-          </label>
-
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={draft.style.showBansInPostDraft}
-              onChange={(e) =>
-                onUpdateDraft({ style: { ...draft.style, showBansInPostDraft: e.target.checked } })
-              }
-              className="accent-[var(--accent-primary)]"
-            />
-            Show Bans in Post-Draft
-          </label>
-        </section>
-      )}
 
       {/* Global Ban Chips Bar */}
       {draft.globalBans.length > 0 && (
@@ -602,7 +554,8 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
         <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-7 lg:grid-cols-9 gap-1.5 max-h-64 overflow-y-auto pr-1">
           {filteredHeroes.map((hero) => {
             const status = usedStatus.get(hero.id);
-            const customImg = draft.style.customHeroImages[hero.id];
+            const portraitImg =
+              draft.style.customHeroImages[hero.id] || heroMedia.portraits[hero.id];
             const roleColor = ROLE_COLORS[hero.role];
             const isUnavailable = Boolean(status);
 
@@ -618,11 +571,12 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-1.5">
-                  {customImg ? (
+                  {portraitImg ? (
                     <img
-                      src={customImg}
+                      src={portraitImg}
                       alt={hero.name}
-                      className="w-5 h-5 rounded object-cover shrink-0"
+                      loading="lazy"
+                      className="w-6 h-6 rounded object-cover object-top shrink-0 border border-black/10"
                     />
                   ) : (
                     <span

@@ -5,16 +5,88 @@ import { createNodeWebSocket } from '@hono/node-ws';
 import type { WSContext } from 'hono/ws';
 import fs from 'node:fs';
 import path from 'node:path';
+import { HERO_CATALOG } from '../shared/heroes';
 import { createDefaultState, normalizeDraft, normalizeMatch, normalizeTheme } from '../shared/presets';
-import type { ClientMessage, OverlayState, ServerMessage } from '../shared/types';
+import type { ClientMessage, HeroMediaCatalog, OverlayState, ServerMessage } from '../shared/types';
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+const HEROES_DIR = path.join(DATA_DIR, 'heroes');
+const VOICELINES_DIR = path.join(DATA_DIR, 'voicelines');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+fs.mkdirSync(HEROES_DIR, { recursive: true });
+fs.mkdirSync(VOICELINES_DIR, { recursive: true });
+
+const HERO_ALIASES: Record<string, string> = {
+  arlot: 'arlott',
+  change: 'change',
+  yuzhong: 'yu-zhong',
+  xborg: 'x-borg',
+  lapulapu: 'lapu-lapu',
+  luoyi: 'luo-yi',
+  yisunshin: 'yi-sun-shin',
+  yss: 'yi-sun-shin',
+  popol: 'popol-and-kupa',
+  popolkupa: 'popol-and-kupa',
+  popolandkupa: 'popol-and-kupa',
+  minsi: 'minsitthar',
+  gatot: 'gatotkaca',
+  guin: 'guinevere',
+  bene: 'benedetta',
+  haya: 'hayabusa',
+  lance: 'lancelot',
+  valen: 'valentina',
+  esme: 'esmeralda',
+  khuf: 'khufra',
+  mino: 'minotaur',
+  fredrin: 'fredrinn',
+};
+
+function normKey(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+const NORMALIZED_HERO_LOOKUP = new Map<string, string>();
+for (const hero of HERO_CATALOG) {
+  NORMALIZED_HERO_LOOKUP.set(normKey(hero.id), hero.id);
+  NORMALIZED_HERO_LOOKUP.set(normKey(hero.name), hero.id);
+}
+for (const [alias, targetId] of Object.entries(HERO_ALIASES)) {
+  NORMALIZED_HERO_LOOKUP.set(normKey(alias), targetId);
+}
+
+function scanHeroMedia(): HeroMediaCatalog {
+  const portraits: Record<string, string> = {};
+  const voicelines: Record<string, string> = {};
+
+  if (fs.existsSync(HEROES_DIR)) {
+    for (const file of fs.readdirSync(HEROES_DIR)) {
+      if (!/\.(png|jpg|jpeg|webp|gif)$/i.test(file)) continue;
+      const base = path.parse(file).name;
+      const heroId = NORMALIZED_HERO_LOOKUP.get(normKey(base));
+      if (heroId) {
+        portraits[heroId] = `/heroes/${encodeURIComponent(file)}`;
+      }
+    }
+  }
+
+  if (fs.existsSync(VOICELINES_DIR)) {
+    for (const file of fs.readdirSync(VOICELINES_DIR)) {
+      if (!/\.(ogg|mp3|wav|m4a|webm)$/i.test(file)) continue;
+      const base = path.parse(file).name;
+      const heroId = NORMALIZED_HERO_LOOKUP.get(normKey(base));
+      if (heroId) {
+        voicelines[heroId] = `/voicelines/${encodeURIComponent(file)}`;
+      }
+    }
+  }
+
+  return { portraits, voicelines };
+}
 
 function loadState(): OverlayState {
   try {
@@ -68,6 +140,27 @@ const app = new Hono();
 const { injectWebSocket, upgradeWebSocket } = createNodeWebSocket({ app });
 
 app.get('/api/health', (c) => c.json({ ok: true, clients: clients.size }));
+
+app.get('/api/hero-media', (c) => c.json(scanHeroMedia()));
+
+app.post('/api/hero-media/upload', async (c) => {
+  const formData = await c.req.formData();
+  const kind = String(formData.get('kind') || 'portrait');
+  const files = formData.getAll('files');
+  const targetDir = kind === 'voiceline' ? VOICELINES_DIR : HEROES_DIR;
+  let saved = 0;
+
+  for (const item of files) {
+    if (!(item instanceof File)) continue;
+    const safeName = path.basename(item.name).replace(/[^a-zA-Z0-9._\-' ]/g, '');
+    if (!safeName) continue;
+    const buffer = Buffer.from(await item.arrayBuffer());
+    fs.writeFileSync(path.join(targetDir, safeName), buffer);
+    saved += 1;
+  }
+
+  return c.json({ saved, media: scanHeroMedia() });
+});
 
 app.get('/api/state', (c) => c.json(state));
 
@@ -169,6 +262,8 @@ app.get(
 );
 
 app.use('/uploads/*', serveStatic({ root: './data' }));
+app.use('/heroes/*', serveStatic({ root: './data' }));
+app.use('/voicelines/*', serveStatic({ root: './data' }));
 
 if (fs.existsSync(DIST_DIR)) {
   app.use('/*', serveStatic({ root: './dist' }));
