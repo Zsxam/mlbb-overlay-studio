@@ -75,10 +75,28 @@ export interface ThemeConfig {
 
 export type LaneRole = 'EXP' | 'Jungle' | 'Mid' | 'Gold' | 'Roam';
 
+export type BattleSpell =
+  | ''
+  | 'Flicker'
+  | 'Retribution'
+  | 'Purify'
+  | 'Vengeance'
+  | 'Inspire'
+  | 'Sprint'
+  | 'Flameshot'
+  | 'Execute'
+  | 'Aegis'
+  | 'Petrify'
+  | 'Revitalize'
+  | 'Arrival';
+
+export type PostDraftLayoutType = 'top-bottom' | 'left-right-cam' | 'lane-matchup';
+
 export interface DraftPickSlot {
   heroId: string;
   playerName: string;
   lane: LaneRole;
+  spell?: BattleSpell;
 }
 
 export type DraftLayoutType = 'bans-top' | 'bans-bottom' | 'side-vertical';
@@ -143,6 +161,9 @@ export interface DraftStyleConfig {
   draftFrameUrl: string;
   draftFrameOpacity: number;
   draftFrameFit: 'cover' | 'contain' | 'fill';
+  postDraftLayout: PostDraftLayoutType;
+  postDraftHeroFocusY: number;
+  showBattleSpells: boolean;
   postDraftFrameUrl: string;
   postDraftFrameOpacity: number;
   postDraftFrameFit: 'cover' | 'contain' | 'fill';

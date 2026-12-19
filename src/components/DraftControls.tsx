@@ -20,7 +20,14 @@ import {
 } from 'lucide-react';
 import { getDraftSequence } from '@shared/draftSequence';
 import { getHeroById, HERO_CATALOG, ROLE_COLORS, type HeroRole } from '@shared/heroes';
-import type { DraftData, DraftPickSlot, HeroMediaCatalog, LaneRole, MatchData } from '@shared/types';
+import type {
+  BattleSpell,
+  DraftData,
+  DraftPickSlot,
+  HeroMediaCatalog,
+  LaneRole,
+  MatchData,
+} from '@shared/types';
 
 interface DraftControlsProps {
   match: MatchData;
@@ -33,6 +40,21 @@ interface DraftControlsProps {
 
 const ROLES: ('All' | HeroRole)[] = ['All', 'Tank', 'Fighter', 'Assassin', 'Mage', 'Marksman', 'Support'];
 const LANES: LaneRole[] = ['EXP', 'Jungle', 'Mid', 'Gold', 'Roam'];
+const SPELLS: BattleSpell[] = [
+  '',
+  'Flicker',
+  'Retribution',
+  'Purify',
+  'Vengeance',
+  'Inspire',
+  'Sprint',
+  'Flameshot',
+  'Execute',
+  'Aegis',
+  'Petrify',
+  'Revitalize',
+  'Arrival',
+];
 
 function getRemainingTimer(draft: DraftData): number {
   if (!draft.timerRunning) return draft.timerSeconds;
@@ -452,6 +474,22 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
                   {LANES.map((lane) => (
                     <option key={lane} value={lane}>
                       {lane}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={slot.spell ?? ''}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) =>
+                    handleUpdatePickMeta(side, idx, { spell: e.target.value as BattleSpell })
+                  }
+                  title="Battle Spell (opsional, tampil di Post-Draft)"
+                  className="studio-focus px-1.5 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-secondary)] max-w-[82px]"
+                >
+                  {SPELLS.map((sp) => (
+                    <option key={sp || 'none'} value={sp}>
+                      {sp || 'Spell'}
                     </option>
                   ))}
                 </select>

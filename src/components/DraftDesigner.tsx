@@ -40,7 +40,14 @@ import type {
   DraftWidgetStyle,
   HeroMediaCatalog,
   MatchData,
+  PostDraftLayoutType,
 } from '@shared/types';
+
+const POST_DRAFT_LAYOUTS: { id: PostDraftLayoutType; name: string; desc: string }[] = [
+  { id: 'top-bottom', name: 'Top vs Bottom (MPL)', desc: '5 Blue atas, Banner VS tengah, 5 Red bawah' },
+  { id: 'left-right-cam', name: 'Left-Right + Cam', desc: '5 kiri & 5 kanan, tengah transparan buat kamera/loading' },
+  { id: 'lane-matchup', name: '5v5 Lane Matchup', desc: 'Kiri vs kanan sejajar per lane' },
+];
 import { DraftRenderer } from './DraftRenderer';
 import { PostDraftRenderer } from './PostDraftRenderer';
 
@@ -362,6 +369,35 @@ export const DraftDesigner: React.FC<DraftDesignerProps> = ({
   };
 
   const generateCssTemplate = () => {
+    if (mode === 'postdraft') {
+      const postTemplate = `/* ZSXAM Post-Draft CSS — edit live! */
+.mlbb-postdraft-canvas {
+  /* Main 1920x1080 container */
+}
+
+.mlbb-postdraft-header {
+  /* Team logos, names & VS banner */
+}
+
+.mlbb-postdraft-card {
+  /* Individual hero card (radius: ${style.borderRadius}px) */
+}
+
+.mlbb-postdraft-cam-window {
+  /* Transparent center frame in Left-Right + Cam layout */
+}
+
+.mlbb-postdraft-spell {
+  /* Battle Spell badge */
+}
+
+.mlbb-postdraft-bans {
+  /* Bottom ban strip */
+}`;
+      updateStyle({ customCss: postTemplate });
+      return;
+    }
+
     const ch = style.widgets?.centerHub;
     const bp = style.widgets?.bluePicks;
     const bb = style.widgets?.blueBans;
@@ -442,32 +478,29 @@ export const DraftDesigner: React.FC<DraftDesignerProps> = ({
               })}
             </>
           ) : (
-            DRAFT_PRESETS.map((preset) => {
-              const active = style.presetId === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() =>
-                    updateStyle({
-                      ...structuredClone(preset.style),
-                      layoutType: style.layoutType,
-                      widgets: style.widgets,
-                      centerLogoUrl: style.centerLogoUrl,
-                      draftFrameUrl: style.draftFrameUrl,
-                      postDraftFrameUrl: style.postDraftFrameUrl,
-                    })
-                  }
-                  className={`studio-focus px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                    active
-                      ? 'bg-[#141518] text-white'
-                      : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-                  }`}
-                >
-                  {preset.name}
-                </button>
-              );
-            })
+            <>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] px-1">
+                Layout:
+              </span>
+              {POST_DRAFT_LAYOUTS.map((tpl) => {
+                const active = (style.postDraftLayout || 'top-bottom') === tpl.id;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    title={tpl.desc}
+                    onClick={() => updateStyle({ postDraftLayout: tpl.id })}
+                    className={`studio-focus px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      active
+                        ? 'bg-[#141518] text-white'
+                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+                    }`}
+                  >
+                    {tpl.name}
+                  </button>
+                );
+              })}
+            </>
           )}
         </div>
 
@@ -1008,6 +1041,179 @@ export const DraftDesigner: React.FC<DraftDesignerProps> = ({
             </section>
           )}
 
+          {/* Post-Draft Specific Surface, Presets, Backdrop & Hero Framing */}
+          {mode === 'postdraft' && (
+            <section className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Post-Draft Theme & Backdrop
+              </h3>
+
+              <div className="flex flex-wrap gap-1.5">
+                {DRAFT_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() =>
+                      updateStyle({
+                        presetId: preset.id,
+                        fontFamily: preset.style.fontFamily,
+                        bgColor: preset.style.bgColor,
+                        bgOpacity: preset.style.bgOpacity,
+                        cardColor: preset.style.cardColor,
+                        borderColor: preset.style.borderColor,
+                        borderWidth: preset.style.borderWidth,
+                        borderRadius: preset.style.borderRadius,
+                        textColor: preset.style.textColor,
+                      })
+                    }
+                    className={`studio-focus px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                      style.presetId === preset.id
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+                    }`}
+                  >
+                    {preset.name}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <HexColorPicker
+                  label="Main Background"
+                  value={style.bgColor}
+                  fallback="#0b0e16"
+                  onChange={(bgColor) => updateStyle({ bgColor })}
+                />
+                <HexColorPicker
+                  label="Text Color"
+                  value={style.textColor}
+                  fallback="#ffffff"
+                  onChange={(textColor) => updateStyle({ textColor })}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="block text-[10px] font-semibold uppercase text-[var(--text-muted)] mb-1">
+                    BG Opacity ({Math.round((style.bgOpacity ?? 0.94) * 100)}%)
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.02}
+                    value={style.bgOpacity ?? 0.94}
+                    onChange={(e) => updateStyle({ bgOpacity: Number(e.target.value) }, false)}
+                    className="w-full accent-[var(--accent-primary)]"
+                  />
+                </label>
+                <label className="block">
+                  <span className="block text-[10px] font-semibold uppercase text-[var(--text-muted)] mb-1">
+                    Hero Face Focus ({style.postDraftHeroFocusY ?? 22}%)
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={style.postDraftHeroFocusY ?? 22}
+                    onChange={(e) =>
+                      updateStyle({ postDraftHeroFocusY: Number(e.target.value) }, false)
+                    }
+                    className="w-full accent-[var(--accent-primary)]"
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-2 pt-1 border-t border-[var(--border-subtle)]">
+                <div className="flex items-center gap-1.5">
+                  <label className="studio-focus flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer">
+                    <ImageIcon size={13} />
+                    {style.postDraftFrameUrl ? 'Ganti Backdrop / Frame PNG' : 'Upload Backdrop / Frame PNG'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        const url = await onUploadImage(f);
+                        updateStyle({ postDraftFrameUrl: url });
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  {style.postDraftFrameUrl && (
+                    <button
+                      type="button"
+                      onClick={() => updateStyle({ postDraftFrameUrl: '' })}
+                      className="p-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[#FEE2E2] text-[var(--text-muted)] hover:text-[#DC2626] cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  )}
+                </div>
+
+                {style.postDraftFrameUrl && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={style.postDraftFrameFit || 'cover'}
+                      onChange={(e) =>
+                        updateStyle({
+                          postDraftFrameFit: e.target.value as 'cover' | 'contain' | 'fill',
+                        })
+                      }
+                      className="studio-focus px-2 py-1 rounded bg-[var(--bg-base)] border border-[var(--border-subtle)] text-xs"
+                    >
+                      <option value="cover">Fit: Cover</option>
+                      <option value="contain">Fit: Contain</option>
+                      <option value="fill">Fit: Stretch</option>
+                    </select>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={style.postDraftFrameOpacity ?? 1}
+                      onChange={(e) =>
+                        updateStyle({ postDraftFrameOpacity: Number(e.target.value) }, false)
+                      }
+                      title="Backdrop Opacity"
+                      className="w-full accent-[var(--accent-primary)]"
+                    />
+                  </div>
+                )}
+
+                <div className="flex items-center gap-1.5">
+                  <label className="studio-focus flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer">
+                    <ImageIcon size={13} />
+                    {style.centerLogoUrl ? 'Ganti Logo Turnamen Tengah' : 'Upload Logo Turnamen Tengah'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        const url = await onUploadImage(f);
+                        updateStyle({ centerLogoUrl: url });
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  {style.centerLogoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => updateStyle({ centerLogoUrl: '' })}
+                      className="p-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[#FEE2E2] text-[var(--text-muted)] hover:text-[#DC2626] cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* Global Theme Colors, Font & Display Toggles */}
           <section className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
@@ -1096,6 +1302,15 @@ export const DraftDesigner: React.FC<DraftDesignerProps> = ({
                   className="accent-[var(--accent-primary)]"
                 />
                 Post-Draft Bans
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={style.showBattleSpells !== false}
+                  onChange={(e) => updateStyle({ showBattleSpells: e.target.checked })}
+                  className="accent-[var(--accent-primary)]"
+                />
+                Battle Spells
               </label>
             </div>
 
