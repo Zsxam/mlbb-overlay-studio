@@ -1,3 +1,4 @@
+import { getDraftSequence } from './draftSequence';
 import type {
   DraftData,
   DraftLayoutType,
@@ -853,9 +854,32 @@ export function normalizeMatch(match: MatchData): MatchData {
 
 export function normalizeDraft(draft?: Partial<DraftData>): DraftData {
   if (!draft) return structuredClone(DEFAULT_DRAFT);
+  const banMode: 6 | 10 = draft.banMode === 6 ? 6 : 10;
+  const seq = getDraftSequence(banMode);
+  const hasExplicitStep = typeof draft.sequenceStep === 'number' && Number.isFinite(draft.sequenceStep);
+  const sequenceStep = hasExplicitStep
+    ? Math.max(0, Math.min(seq.length, Math.round(draft.sequenceStep!)))
+    : 0;
+  const stepInfo = sequenceStep < seq.length ? seq[sequenceStep] : null;
+
   return {
     ...structuredClone(DEFAULT_DRAFT),
     ...draft,
+    banMode,
+    sequenceStep,
+    activeSide: draft.activeSide ?? stepInfo?.side ?? 'blue',
+    activePhase:
+      !hasExplicitStep && stepInfo
+        ? stepInfo.phase
+        : draft.activePhase ?? (stepInfo ? stepInfo.phase : 'ready'),
+    activeSlotIndex:
+      typeof draft.activeSlotIndex === 'number'
+        ? draft.activeSlotIndex
+        : (stepInfo?.slotIndices[0] ?? 0),
+    activeSlotIndices:
+      Array.isArray(draft.activeSlotIndices) && draft.activeSlotIndices.length > 0
+        ? draft.activeSlotIndices
+        : (stepInfo?.slotIndices ?? []),
     blueBans:
       Array.isArray(draft.blueBans) && draft.blueBans.length === 5
         ? draft.blueBans
