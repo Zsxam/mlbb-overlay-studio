@@ -14,8 +14,8 @@ Traditional community MLBB broadcast tools often bundle **200+ MB** of static as
 
 | Metric | Traditional Community Tool + External OCR | **ZSXAM Overlay Studio** |
 | :--- | :--- | :--- |
-| **App + OCR Footprint** | ~201.6 MB (overlay pack + external `.exe`) | **~0.55 MB** built bundle (~136 KB gzipped) + **0 MB `.exe`** |
-| **Backend Server RAM** | ~50–70 MB (+150–350 MB external OCR app) | **~57 MB** (Hono + WebSocket, single process) |
+| **App + OCR Footprint** | ~201.6 MB (overlay pack + external `.exe`) | **~0.55 MB** frontend (~136 KB gzipped) + **0 MB `.exe` OCR** |
+| **Backend Server RAM** | ~50–70 MB (+150–350 MB external OCR app) | **~28 MB** (Bun standalone `.exe`) / **~57 MB** (Node.js) |
 | **Operator → OBS Latency** | File polling / mixed endpoints | **< 5 ms** local WebSocket broadcast |
 | **Layout Customization** | Duplicated hardcoded HTML/CSS files | **Freeform 1920×1080 Drag & Resize**, Undo/Redo, JSON Export/Import & Live CSS |
 
@@ -32,7 +32,7 @@ Traditional community MLBB broadcast tools often bundle **200+ MB** of static as
 ### 2. Draft Pick & Ban (`/overlay/draft`)
 - **Official MLBB Sequence Engine**: Guided **10-Ban** and **6-Ban** draft turns with simultaneous double-pick support (`1-2-2-1`), **Skip Turn**, **Prev**, **Free Edit Mode**, **2-Click Hero Swap**, and **Global Ban** tracker across series games.
 - **Freeform Draft Layout Editor**: 3 built-in templates (*Bans Atas*, *Bans Bawah*, *Kanan-Kiri*) with 9 movable/resizable blocks, custom Pick/Ban/Center Hub card assets, Ban Hero Face Crop Focus, Timer Alignment, and live CSS template generator.
-- **Local Hero Portraits & OBS Voicelines**: Drop portraits into `data/heroes/` and audio into `data/voicelines/` (or bulk-import in UI) — plays hero voicelines automatically on Pick & Ban.
+- **Bundled Hero Portraits & OBS Voicelines**: Ships with **134 hero portraits** & **132 voicelines** (`public/hero-manifest.json`) that work out-of-the-box on both local OBS and Vercel Live Demo, plus bulk import for custom/future heroes — auto-plays voicelines on Pick & Ban.
 
 ### 3. Post-Draft, After Match, MVP & Schedule
 - **Post-Draft (`/overlay/postdraft`)**: 100% auto-synced from Draft with 3 templates (*Top vs Bottom*, *Left-Right + Cam Window*, *5v5 Lane Matchup*) and optional Battle Spell badges.
@@ -76,6 +76,9 @@ npm run dev
 # Or run lightweight single-port production mode (:3000, ~57 MB RAM)
 npm run build
 npm start
+
+# Or compile a standalone Windows .exe (~28 MB RAM, no Node.js required, auto-opens browser)
+npm run build:exe
 ```
 
 ### OBS Studio Browser Source Routes (`1920×1080`)

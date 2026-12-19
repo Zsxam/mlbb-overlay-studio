@@ -17,5 +17,6 @@
       "@/*": ["src/*"]
     }
   },
-  "include": ["src", "server", "shared", "vite.config.ts"]
+  "include": ["src", "server", "shared", "vite.config.ts"],
+  "exclude": ["server/bun-entry.ts"]
 }

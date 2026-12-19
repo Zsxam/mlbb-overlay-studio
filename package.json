@@ -9,6 +9,7 @@
     "dev:server": "node --watch --import tsx server/index.ts",
     "dev:client": "vite",
     "build": "vite build",
+    "build:exe": "vite build && bun build server/bun-entry.ts --compile --outfile release/ZSXAM-Overlay-Studio/ZSXAM-Overlay-Studio.exe",
     "start": "tsx server/index.ts",
     "typecheck": "tsc --noEmit"
   },
