@@ -294,7 +294,8 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
   cleanBordersRef.current = cleanBorders;
   const thresholdRef = useRef(threshold);
   thresholdRef.current = threshold;
-  const pendingReadsRef = useRef<Map<string, string>>(new Map());
+  const pendingReadsRef = useRef<Map<string, { val: string; count: number }>>(new Map());
+  const lockedFieldsRef = useRef<Set<string>>(new Set());
 
   const dragRef = useRef<{
     mode: 'move' | 'resize';
@@ -442,6 +443,7 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
     setOcrRunning(true);
     runningRef.current = true;
     pendingReadsRef.current.clear();
+    lockedFieldsRef.current.clear();
 
     try {
       if (!workerRef.current) {
@@ -460,11 +462,11 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
 
       setOcrStatus('Auto-OCR aktif — Otsu + Edge Clean + Stability Filter');
 
-      const confirmStable = (key: string, candidate: string): boolean => {
-        if (!smartFilterRef.current) return true;
+      const recordRead = (key: string, candidate: string): number => {
         const prev = pendingReadsRef.current.get(key);
-        pendingReadsRef.current.set(key, candidate);
-        return prev === candidate;
+        const count = prev && prev.val === candidate ? prev.count + 1 : 1;
+        pendingReadsRef.current.set(key, { val: candidate, count });
+        return count;
       };
 
       const scanLoop = async () => {
@@ -500,12 +502,30 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
 
             if (!autoSyncRef.current || !rawText) continue;
 
+            const isLocked = lockedFieldsRef.current.has(region.label);
+
             const checkInt = (cur: number, next: number | null, maxStep: number): number | null => {
-              if (next === null || next === cur) return null;
-              if (smartFilterRef.current && cur > 0) {
-                if (next < cur || next - cur > maxStep) return null;
+              if (next === null) return null;
+              const streak = recordRead(region.label, String(next));
+              if (next === cur) {
+                lockedFieldsRef.current.add(region.label);
+                return null;
               }
-              return confirmStable(region.label, String(next)) ? next : null;
+              if (!smartFilterRef.current) {
+                lockedFieldsRef.current.add(region.label);
+                return next;
+              }
+              // First lock on a new OCR session OR 3 identical reads in a row (e.g. new game / replay seek)
+              if ((!isLocked && streak >= 2) || streak >= 3) {
+                lockedFieldsRef.current.add(region.label);
+                return next;
+              }
+              // Normal in-game progression: allow monotonic step after 2 identical reads
+              if (next > cur && next - cur <= maxStep && streak >= 2) {
+                lockedFieldsRef.current.add(region.label);
+                return next;
+              }
+              return null;
             };
 
             if (region.label === 'killscore1') {
@@ -561,14 +581,20 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
               const target = region.label === 'gold1' ? nextBlue : nextRed;
               const curRaw = parseGoldRaw(target.gold) ?? 0;
               if (parsed !== null) {
-                const reasonable =
-                  !smartFilterRef.current ||
-                  curRaw === 0 ||
-                  (parsed >= curRaw - 2000 && parsed <= curRaw + 8000);
                 const formatted = formatGoldRaw(parsed);
-                if (reasonable && formatted !== target.gold && confirmStable(region.label, formatted)) {
-                  target.gold = formatted;
-                  changed = true;
+                const streak = recordRead(region.label, formatted);
+                const inRange = parsed >= curRaw - 2000 && parsed <= curRaw + 8000;
+                const accept =
+                  !smartFilterRef.current ||
+                  (!isLocked && streak >= 2) ||
+                  streak >= 3 ||
+                  (inRange && streak >= 2);
+                if (accept) {
+                  lockedFieldsRef.current.add(region.label);
+                  if (formatted !== target.gold) {
+                    target.gold = formatted;
+                    changed = true;
+                  }
                 }
               }
             } else if (region.label === 'timer') {
@@ -578,13 +604,27 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
                   ? curMatch.timerSeconds + Math.floor((Date.now() - curMatch.timerUpdatedAt) / 1000)
                   : curMatch.timerSeconds;
                 const drift = Math.abs(sec - liveCur);
-                const reasonable =
-                  !smartFilterRef.current || liveCur === 0 || (sec >= liveCur - 2 && sec <= liveCur + 15);
-                if (reasonable && (drift >= 2 || !curMatch.timerRunning)) {
-                  matchPatch.timerSeconds = sec;
-                  matchPatch.timerRunning = true;
-                  matchPatch.timerUpdatedAt = Date.now();
-                  changed = true;
+                // Timer advances every second, so compare consecutive OCR readings within +0..+4s
+                const prevTimer = pendingReadsRef.current.get('timer_sec');
+                const prevSec = prevTimer ? Number(prevTimer.val) : null;
+                const consecutiveValid =
+                  prevSec !== null && sec >= prevSec && sec <= prevSec + 4;
+                const streak = consecutiveValid ? (prevTimer?.count ?? 0) + 1 : 1;
+                pendingReadsRef.current.set('timer_sec', { val: String(sec), count: streak });
+
+                const accept =
+                  !smartFilterRef.current ||
+                  (!isLocked && streak >= 2) ||
+                  streak >= 3 ||
+                  (sec >= liveCur - 2 && sec <= liveCur + 15);
+                if (accept) {
+                  lockedFieldsRef.current.add('timer');
+                  if (drift >= 2 || !curMatch.timerRunning) {
+                    matchPatch.timerSeconds = sec;
+                    matchPatch.timerRunning = true;
+                    matchPatch.timerUpdatedAt = Date.now();
+                    changed = true;
+                  }
                 }
               }
             }
