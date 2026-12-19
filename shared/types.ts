@@ -7,6 +7,7 @@ export interface TeamData {
   kills: number;
   gold: string;
   turrets: number;
+  turtles: number;
   lords: number;
 }
 
@@ -31,11 +32,13 @@ export type WidgetId =
   | 'blueKills'
   | 'blueGold'
   | 'blueTurrets'
+  | 'blueTurtles'
   | 'blueLords'
   | 'timer'
   | 'redKills'
   | 'redGold'
   | 'redTurrets'
+  | 'redTurtles'
   | 'redLords'
   | 'redSeries'
   | 'redName'

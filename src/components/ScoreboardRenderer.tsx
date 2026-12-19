@@ -8,12 +8,34 @@ interface ScoreboardRendererProps {
   theme: ThemeConfig;
   editable?: boolean;
   selectedWidget?: WidgetId | null;
+  lockAspectRatio?: boolean;
   onSelectWidget?: (id: WidgetId) => void;
   onTransformStart?: () => void;
   onMoveWidget?: (id: WidgetId, x: number, y: number) => void;
   onResizeWidget?: (id: WidgetId, width: number, height: number) => void;
   showGrid?: boolean;
 }
+
+const TurtleIcon: React.FC<{ size: number }> = ({ size }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.1"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="shrink-0 opacity-90"
+  >
+    <path d="M12 5c-4.2 0-7 2.8-7 7 0 2.2 1.2 4 3 5h8c1.8-1 3-2.8 3-5 0-4.2-2.8-7-7-7Z" />
+    <path d="M12 5v12" />
+    <path d="M5.5 11.5h13" />
+    <path d="M9 17l-1.5 2.5" />
+    <path d="M15 17l1.5 2.5" />
+    <path d="M12 5V2.8" />
+  </svg>
+);
 
 function formatTimer(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -27,6 +49,7 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
   theme,
   editable = false,
   selectedWidget = null,
+  lockAspectRatio = false,
   onSelectWidget,
   onTransformStart,
   onMoveWidget,
@@ -86,9 +109,16 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
         const nextY = Math.max(-drag.origH + 20, Math.min(CANVAS_HEIGHT - 20, drag.origY + dy));
         onMoveWidget(drag.id, nextX, nextY);
       } else if (drag.mode === 'resize' && onResizeWidget) {
-        const nextW = Math.max(24, Math.min(CANVAS_WIDTH, drag.origW + dx));
-        const nextH = Math.max(20, Math.min(CANVAS_HEIGHT, drag.origH + dy));
-        onResizeWidget(drag.id, nextW, nextH);
+        const keepRatio = lockAspectRatio || e.shiftKey;
+        const nextW = Math.max(16, Math.min(CANVAS_WIDTH, drag.origW + dx));
+        if (keepRatio && drag.origH > 0) {
+          const ratio = drag.origW / drag.origH;
+          const nextH = Math.max(16, Math.min(CANVAS_HEIGHT, Math.round(nextW / ratio)));
+          onResizeWidget(drag.id, nextW, nextH);
+        } else {
+          const nextH = Math.max(16, Math.min(CANVAS_HEIGHT, drag.origH + dy));
+          onResizeWidget(drag.id, nextW, nextH);
+        }
       }
     };
     const handlePointerUp = () => {
@@ -100,7 +130,7 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
     };
-  }, [editable, onMoveWidget, onResizeWidget, scale]);
+  }, [editable, lockAspectRatio, onMoveWidget, onResizeWidget, scale]);
 
   const renderWidgetContent = (id: WidgetId, style: WidgetStyle) => {
     const iconSize = Math.max(14, Math.round(style.fontSize * 0.85));
@@ -117,7 +147,7 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
           />
         ) : null;
       case 'tournamentBadge':
-        return <span className="tracking-wider uppercase truncate px-2">{match.tournamentTitle}</span>;
+        return <span className="tracking-wider uppercase truncate">{match.tournamentTitle}</span>;
       case 'blueLogo':
         return match.blueTeam.logoUrl ? (
           <img
@@ -149,29 +179,29 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
           </span>
         );
       case 'blueName':
-        return <span className="truncate w-full px-1 uppercase tracking-wide">{match.blueTeam.shortName}</span>;
+        return <span className="truncate uppercase tracking-wide">{match.blueTeam.shortName}</span>;
       case 'redName':
-        return <span className="truncate w-full px-1 uppercase tracking-wide">{match.redTeam.shortName}</span>;
+        return <span className="truncate uppercase tracking-wide">{match.redTeam.shortName}</span>;
       case 'blueSeries':
-        return <span>{match.blueTeam.seriesScore}</span>;
+        return <span className="tabular-nums">{match.blueTeam.seriesScore}</span>;
       case 'redSeries':
-        return <span>{match.redTeam.seriesScore}</span>;
+        return <span className="tabular-nums">{match.redTeam.seriesScore}</span>;
       case 'blueKills':
-        return <span>{match.blueTeam.kills}</span>;
+        return <span className="tabular-nums">{match.blueTeam.kills}</span>;
       case 'redKills':
-        return <span>{match.redTeam.kills}</span>;
+        return <span className="tabular-nums">{match.redTeam.kills}</span>;
       case 'timer':
         return <span className="tabular-nums">{formatTimer(displaySeconds)}</span>;
       case 'blueGold':
         return (
-          <span className="inline-flex items-center gap-1.5 tabular-nums">
+          <span className="inline-flex items-center gap-1 tabular-nums">
             <Coins size={iconSize} className="shrink-0 opacity-90" />
             {match.blueTeam.gold}
           </span>
         );
       case 'redGold':
         return (
-          <span className="inline-flex items-center gap-1.5 tabular-nums">
+          <span className="inline-flex items-center gap-1 tabular-nums">
             {match.redTeam.gold}
             <Coins size={iconSize} className="shrink-0 opacity-90" />
           </span>
@@ -188,6 +218,20 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
           <span className="inline-flex items-center gap-1 tabular-nums">
             {match.redTeam.turrets}
             <Shield size={iconSize} className="shrink-0 opacity-90" />
+          </span>
+        );
+      case 'blueTurtles':
+        return (
+          <span className="inline-flex items-center gap-1 tabular-nums">
+            <TurtleIcon size={iconSize} />
+            {match.blueTeam.turtles}
+          </span>
+        );
+      case 'redTurtles':
+        return (
+          <span className="inline-flex items-center gap-1 tabular-nums">
+            {match.redTeam.turtles}
+            <TurtleIcon size={iconSize} />
           </span>
         );
       case 'blueLords':
@@ -238,7 +282,13 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
 
           const isSelected = editable && selectedWidget === id;
           const justify =
-            w.textAlign === 'left' ? 'flex-start' : w.textAlign === 'right' ? 'flex-end' : 'center';
+            w.textAlign === 'left'
+              ? 'flex-start'
+              : w.textAlign === 'right'
+                ? 'flex-end'
+                : 'center';
+
+          const isImageBox = id === 'customFrame' || id === 'blueLogo' || id === 'redLogo';
 
           return (
             <div
@@ -268,13 +318,18 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
                 top: w.y,
                 width: w.width,
                 height: w.height,
+                padding: isImageBox ? 0 : '0 6px',
                 fontSize: w.fontSize,
                 fontWeight: w.fontWeight,
-                color: w.color,
-                backgroundColor: w.backgroundColor,
-                borderColor: isSelected ? '#d94826' : w.borderColor,
+                color: w.color || '#f8fafc',
+                backgroundColor: w.backgroundColor || 'transparent',
+                borderColor: isSelected ? '#d94826' : w.borderColor || 'transparent',
                 borderWidth: isSelected ? Math.max(2, w.borderWidth) : w.borderWidth,
-                borderStyle: isSelected ? 'dashed' : w.borderWidth > 0 ? 'solid' : 'none',
+                borderStyle: isSelected
+                  ? 'dashed'
+                  : w.borderWidth > 0 && w.borderColor !== 'transparent'
+                    ? 'solid'
+                    : 'none',
                 borderRadius: w.borderRadius,
                 justifyContent: justify,
                 textAlign: w.textAlign,
@@ -286,7 +341,7 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
               {renderWidgetContent(id, w)}
               {isSelected && onResizeWidget && (
                 <div
-                  title="Drag to resize"
+                  title={lockAspectRatio ? 'Drag to resize (Ratio Locked)' : 'Drag to resize (Hold Shift to lock ratio)'}
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     onTransformStart?.();

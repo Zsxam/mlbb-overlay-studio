@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createDefaultState, normalizeTheme } from '@shared/presets';
+import { createDefaultState, normalizeMatch, normalizeTheme } from '@shared/presets';
 import type { ClientMessage, MatchData, OverlayState, ServerMessage, ThemeConfig } from '@shared/types';
 
 const STORAGE_KEY = 'mlbb-overlay-studio:state:v1';
@@ -11,7 +11,11 @@ function loadLocalFallback(): OverlayState {
     if (raw) {
       const parsed = JSON.parse(raw) as OverlayState;
       if (parsed?.match && parsed?.theme?.widgets) {
-        return { ...parsed, theme: normalizeTheme(parsed.theme) };
+        return {
+          ...parsed,
+          match: normalizeMatch(parsed.match),
+          theme: normalizeTheme(parsed.theme),
+        };
       }
     }
   } catch {
@@ -62,6 +66,7 @@ export function useOverlayStore() {
             if (msg.type === 'state:sync') {
               const normalized: OverlayState = {
                 ...msg.payload,
+                match: normalizeMatch(msg.payload.match),
                 theme: normalizeTheme(msg.payload.theme),
               };
               setState(normalized);

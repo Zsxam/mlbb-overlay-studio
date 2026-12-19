@@ -19,6 +19,7 @@ export const DEFAULT_MATCH: MatchData = {
     kills: 14,
     gold: '34.2k',
     turrets: 5,
+    turtles: 2,
     lords: 1,
   },
   redTeam: {
@@ -30,6 +31,7 @@ export const DEFAULT_MATCH: MatchData = {
     kills: 11,
     gold: '31.8k',
     turrets: 3,
+    turtles: 1,
     lords: 0,
   },
 };
@@ -112,16 +114,20 @@ export const PRESET_THEMES: ThemeConfig[] = [
         borderWidth: 1,
         borderRadius: 8,
       }),
-      blueLords: w('Blue Lords', 596, 26, 62, 44, {
-        fontSize: 20,
+      blueLords: w('Blue Lords', 590, 26, 52, 44, {
+        fontSize: 19,
         color: '#c084fc',
       }),
-      blueTurrets: w('Blue Turrets', 662, 26, 66, 44, {
-        fontSize: 20,
+      blueTurtles: w('Blue Turtles', 642, 26, 52, 44, {
+        fontSize: 19,
+        color: '#2dd4bf',
+      }),
+      blueTurrets: w('Blue Turrets', 694, 26, 54, 44, {
+        fontSize: 19,
         color: '#38bdf8',
       }),
-      blueGold: w('Blue Gold', 732, 26, 98, 44, {
-        fontSize: 21,
+      blueGold: w('Blue Gold', 748, 26, 88, 44, {
+        fontSize: 20,
         color: '#fbbf24',
       }),
       blueKills: w('Blue Kills', 836, 20, 68, 56, {
@@ -143,16 +149,20 @@ export const PRESET_THEMES: ThemeConfig[] = [
         fontWeight: 800,
         color: '#f43f5e',
       }),
-      redGold: w('Red Gold', 1090, 26, 98, 44, {
-        fontSize: 21,
+      redGold: w('Red Gold', 1084, 26, 88, 44, {
+        fontSize: 20,
         color: '#fbbf24',
       }),
-      redTurrets: w('Red Turrets', 1192, 26, 66, 44, {
-        fontSize: 20,
+      redTurrets: w('Red Turrets', 1172, 26, 54, 44, {
+        fontSize: 19,
         color: '#f43f5e',
       }),
-      redLords: w('Red Lords', 1262, 26, 62, 44, {
-        fontSize: 20,
+      redTurtles: w('Red Turtles', 1226, 26, 52, 44, {
+        fontSize: 19,
+        color: '#2dd4bf',
+      }),
+      redLords: w('Red Lords', 1278, 26, 52, 44, {
+        fontSize: 19,
         color: '#c084fc',
       }),
       redSeries: w('Red Series', 1336, 26, 44, 44, {
@@ -217,6 +227,7 @@ export const PRESET_THEMES: ThemeConfig[] = [
         borderRadius: 999,
       }),
       blueLords: w('Blue Lords', 700, 28, 48, 32, { visible: false, fontSize: 16, color: '#c084fc' }),
+      blueTurtles: w('Blue Turtles', 700, 28, 48, 32, { visible: false, fontSize: 16, color: '#2dd4bf' }),
       blueTurrets: w('Blue Turrets', 706, 26, 54, 36, { fontSize: 16, color: '#94a3b8' }),
       blueGold: w('Blue Gold', 762, 26, 80, 36, { fontSize: 16, color: '#fbbf24' }),
       blueKills: w('Blue Kills', 848, 22, 56, 44, {
@@ -237,6 +248,7 @@ export const PRESET_THEMES: ThemeConfig[] = [
       }),
       redGold: w('Red Gold', 1078, 26, 80, 36, { fontSize: 16, color: '#fbbf24' }),
       redTurrets: w('Red Turrets', 1160, 26, 54, 36, { fontSize: 16, color: '#94a3b8' }),
+      redTurtles: w('Red Turtles', 1172, 28, 48, 32, { visible: false, fontSize: 16, color: '#2dd4bf' }),
       redLords: w('Red Lords', 1172, 28, 48, 32, { visible: false, fontSize: 16, color: '#c084fc' }),
       redSeries: w('Red Series', 1226, 28, 32, 32, {
         fontSize: 16,
@@ -302,9 +314,10 @@ export const PRESET_THEMES: ThemeConfig[] = [
         borderWidth: 1,
         borderRadius: 2,
       }),
-      blueLords: w('Blue Lords', 586, 28, 64, 42, { fontSize: 17, color: '#e879f9' }),
-      blueTurrets: w('Blue Turrets', 654, 28, 64, 42, { fontSize: 17, color: '#22d3ee' }),
-      blueGold: w('Blue Gold', 724, 28, 98, 42, { fontSize: 17, color: '#facc15' }),
+      blueLords: w('Blue Lords', 582, 28, 52, 42, { fontSize: 16, color: '#e879f9' }),
+      blueTurtles: w('Blue Turtles', 634, 28, 52, 42, { fontSize: 16, color: '#2dd4bf' }),
+      blueTurrets: w('Blue Turrets', 686, 28, 52, 42, { fontSize: 16, color: '#22d3ee' }),
+      blueGold: w('Blue Gold', 738, 28, 88, 42, { fontSize: 16, color: '#facc15' }),
       blueKills: w('Blue Kills', 828, 22, 72, 54, {
         fontSize: 32,
         fontWeight: 900,
@@ -324,9 +337,10 @@ export const PRESET_THEMES: ThemeConfig[] = [
         fontWeight: 900,
         color: '#f472b6',
       }),
-      redGold: w('Red Gold', 1098, 28, 98, 42, { fontSize: 17, color: '#facc15' }),
-      redTurrets: w('Red Turrets', 1202, 28, 64, 42, { fontSize: 17, color: '#f472b6' }),
-      redLords: w('Red Lords', 1270, 28, 64, 42, { fontSize: 17, color: '#e879f9' }),
+      redGold: w('Red Gold', 1094, 28, 88, 42, { fontSize: 16, color: '#facc15' }),
+      redTurrets: w('Red Turrets', 1182, 28, 52, 42, { fontSize: 16, color: '#f472b6' }),
+      redTurtles: w('Red Turtles', 1234, 28, 52, 42, { fontSize: 16, color: '#2dd4bf' }),
+      redLords: w('Red Lords', 1286, 28, 52, 42, { fontSize: 16, color: '#e879f9' }),
       redSeries: w('Red Series', 1344, 26, 46, 46, {
         fontSize: 22,
         color: '#f472b6',
@@ -362,6 +376,15 @@ export function normalizeTheme(theme: ThemeConfig): ThemeConfig {
     }
   }
   return { ...theme, widgets: merged };
+}
+
+export function normalizeMatch(match: MatchData): MatchData {
+  return {
+    ...DEFAULT_MATCH,
+    ...match,
+    blueTeam: { ...DEFAULT_MATCH.blueTeam, ...match.blueTeam },
+    redTeam: { ...DEFAULT_MATCH.redTeam, ...match.redTeam },
+  };
 }
 
 export function createDefaultState(): OverlayState {

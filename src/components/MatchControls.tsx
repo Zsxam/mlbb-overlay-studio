@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeftRight, Pause, Play, RotateCcw, Trash2, Upload } from 'lucide-react';
 import type { MatchData, TeamData } from '@shared/types';
 
@@ -8,15 +8,23 @@ interface MatchControlsProps {
   onUploadImage: (file: File) => Promise<string>;
 }
 
-function parseGoldValue(raw: string): number {
-  const cleaned = raw.trim().toLowerCase().replace(/k$/, '');
-  const num = Number.parseFloat(cleaned);
-  return Number.isFinite(num) ? num : 0;
+const MAX_GOLD_RAW = 999900; // 999.9k max
+
+function parseGoldToRaw(input: string): number {
+  const cleaned = input.trim().toLowerCase().replace(/,/g, '.').replace(/\s+/g, '');
+  if (!cleaned) return 0;
+  const hasK = cleaned.endsWith('k');
+  const num = Number.parseFloat(hasK ? cleaned.slice(0, -1) : cleaned);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  const raw = hasK ? num * 1000 : num;
+  return Math.min(MAX_GOLD_RAW, Math.max(0, Math.round(raw)));
 }
 
-function formatGoldValue(val: number): string {
-  const clamped = Math.max(0, Math.round(val * 10) / 10);
-  return `${clamped}k`;
+function formatRawGold(raw: number): string {
+  const clamped = Math.min(MAX_GOLD_RAW, Math.max(0, Math.round(raw)));
+  if (clamped < 1000) return String(clamped);
+  const k = Math.round((clamped / 1000) * 10) / 10;
+  return Number.isInteger(k) ? `${k}k` : `${k.toFixed(1)}k`;
 }
 
 function getCurrentTimerSeconds(match: MatchData): number {
@@ -28,9 +36,10 @@ function getCurrentTimerSeconds(match: MatchData): number {
 const Stepper: React.FC<{
   label: string;
   value: number;
+  max?: number;
   onChange: (next: number) => void;
   valueClass?: string;
-}> = ({ label, value, onChange, valueClass = 'text-[var(--text-primary)]' }) => (
+}> = ({ label, value, max = 99, onChange, valueClass = 'text-[var(--text-primary)]' }) => (
   <div className="bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 flex items-center justify-between gap-2">
     <span className="text-xs font-semibold text-[var(--text-muted)]">{label}</span>
     <div className="flex items-center gap-1.5">
@@ -41,12 +50,12 @@ const Stepper: React.FC<{
       >
         −
       </button>
-      <span className={`w-9 text-center font-bold font-mono-data text-base ${valueClass}`}>
+      <span className={`w-8 text-center font-bold font-mono-data text-base ${valueClass}`}>
         {value}
       </span>
       <button
         type="button"
-        onClick={() => onChange(value + 1)}
+        onClick={() => onChange(Math.min(max, value + 1))}
         className="studio-focus w-8 h-8 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] active:scale-95 text-[var(--text-primary)] font-bold text-sm transition cursor-pointer"
       >
         +
@@ -54,6 +63,77 @@ const Stepper: React.FC<{
     </div>
   </div>
 );
+
+const GoldInput: React.FC<{
+  value: string;
+  onCommit: (formatted: string) => void;
+}> = ({ value, onCommit }) => {
+  const [draft, setDraft] = useState(value);
+
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+
+  const commit = (rawInput: string) => {
+    const formatted = formatRawGold(parseGoldToRaw(rawInput));
+    setDraft(formatted);
+    onCommit(formatted);
+  };
+
+  const adjust = (deltaRaw: number) => {
+    const next = formatRawGold(parseGoldToRaw(value) + deltaRaw);
+    setDraft(next);
+    onCommit(next);
+  };
+
+  return (
+    <div className="bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <span className="text-xs font-semibold text-[var(--text-muted)]">Total Gold</span>
+        <span className="block text-[10px] text-[var(--text-muted)]">
+          Ketik 1500 → 1.5k (max 999.9k)
+        </span>
+      </div>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => adjust(-500)}
+          className="studio-focus px-2 py-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] active:scale-95 text-xs font-semibold text-[var(--text-secondary)] font-mono-data cursor-pointer transition"
+        >
+          −0.5k
+        </button>
+        <input
+          type="text"
+          value={draft}
+          maxLength={10}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => commit(draft)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              commit(draft);
+              (e.target as HTMLInputElement).blur();
+            }
+          }}
+          className="studio-focus w-20 px-2 py-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center text-sm font-bold text-[#9A6700] font-mono-data"
+        />
+        <button
+          type="button"
+          onClick={() => adjust(500)}
+          className="studio-focus px-2 py-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] active:scale-95 text-xs font-semibold text-[var(--text-primary)] font-mono-data cursor-pointer transition"
+        >
+          +0.5k
+        </button>
+        <button
+          type="button"
+          onClick={() => adjust(1000)}
+          className="studio-focus px-2 py-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] active:scale-95 text-xs font-semibold text-[var(--text-primary)] font-mono-data cursor-pointer transition"
+        >
+          +1k
+        </button>
+      </div>
+    </div>
+  );
+};
 
 export const MatchControls: React.FC<MatchControlsProps> = ({
   match,
@@ -103,8 +183,8 @@ export const MatchControls: React.FC<MatchControlsProps> = ({
       timerSeconds: 0,
       timerRunning: false,
       timerUpdatedAt: Date.now(),
-      blueTeam: { ...match.blueTeam, kills: 0, gold: '0.0k', turrets: 0, lords: 0 },
-      redTeam: { ...match.redTeam, kills: 0, gold: '0.0k', turrets: 0, lords: 0 },
+      blueTeam: { ...match.blueTeam, kills: 0, gold: '0', turrets: 0, turtles: 0, lords: 0 },
+      redTeam: { ...match.redTeam, kills: 0, gold: '0', turrets: 0, turtles: 0, lords: 0 },
     });
   };
 
@@ -205,50 +285,35 @@ export const MatchControls: React.FC<MatchControlsProps> = ({
           <Stepper
             label="Series"
             value={team.seriesScore}
+            max={7}
             valueClass={badgeText}
             onChange={(seriesScore) => updateTeam(side, { seriesScore })}
           />
           <Stepper
             label="Turrets"
             value={team.turrets}
+            max={9}
             onChange={(turrets) => updateTeam(side, { turrets })}
           />
           <Stepper
-            label="Lords"
-            value={team.lords}
-            onChange={(lords) => updateTeam(side, { lords })}
+            label="Turtles"
+            value={team.turtles}
+            max={3}
+            valueClass="text-[#0F766E]"
+            onChange={(turtles) => updateTeam(side, { turtles })}
           />
-        </div>
-
-        <div className="bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-[var(--text-muted)]">Total Gold</span>
-          <div className="flex items-center gap-1.5">
-            <input
-              type="text"
-              value={team.gold}
-              onChange={(e) => updateTeam(side, { gold: e.target.value })}
-              className="studio-focus w-20 px-2 py-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center text-sm font-bold text-[#9A6700] font-mono-data"
+          <div className="col-span-2">
+            <Stepper
+              label="Lords"
+              value={team.lords}
+              max={15}
+              valueClass="text-[#7E22CE]"
+              onChange={(lords) => updateTeam(side, { lords })}
             />
-            <button
-              type="button"
-              onClick={() =>
-                updateTeam(side, { gold: formatGoldValue(parseGoldValue(team.gold) + 0.5) })
-              }
-              className="studio-focus px-2.5 py-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] active:scale-95 text-xs font-semibold text-[var(--text-primary)] font-mono-data cursor-pointer transition"
-            >
-              +0.5k
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                updateTeam(side, { gold: formatGoldValue(parseGoldValue(team.gold) + 1) })
-              }
-              className="studio-focus px-2.5 py-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] active:scale-95 text-xs font-semibold text-[var(--text-primary)] font-mono-data cursor-pointer transition"
-            >
-              +1k
-            </button>
           </div>
         </div>
+
+        <GoldInput value={team.gold} onCommit={(gold) => updateTeam(side, { gold })} />
       </section>
     );
   };
