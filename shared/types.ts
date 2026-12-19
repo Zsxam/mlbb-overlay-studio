@@ -129,6 +129,11 @@ export interface DraftStyleConfig {
   showLaneBadges: boolean;
   showRoleLabels: boolean;
   showBansInPostDraft: boolean;
+  showTournamentTitle: boolean;
+  banImageFocusY: number;
+  centerAlignX: 'start' | 'center' | 'end';
+  centerAlignY: 'start' | 'center' | 'end';
+  centerPaddingY: number;
   enableVoiceLines: boolean;
   voiceVolume: number;
   centerLogoUrl: string;

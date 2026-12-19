@@ -361,6 +361,54 @@ export const DraftDesigner: React.FC<DraftDesignerProps> = ({
     }
   };
 
+  const generateCssTemplate = () => {
+    const ch = style.widgets?.centerHub;
+    const bp = style.widgets?.bluePicks;
+    const bb = style.widgets?.blueBans;
+    const template = `/* ZSXAM Draft Layout CSS — edit live! */
+.mlbb-draft-canvas {
+  /* Global draft canvas filter / typography */
+}
+
+.mlbb-draft-widget-blueHeader,
+.mlbb-draft-widget-redHeader {
+  /* Team name & series header bars */
+}
+
+.mlbb-draft-pick-card {
+  /* Individual hero pick card (radius: ${style.borderRadius}px) */
+}
+
+.mlbb-draft-ban-card img {
+  /* Ban hero face crop focus (default: center ${style.banImageFocusY ?? 20}%) */
+  object-position: center ${style.banImageFocusY ?? 20}%;
+}
+
+.mlbb-draft-widget-centerHub {
+  /* Center Hub (${ch ? `${ch.width}x${ch.height}` : '400x430'}) */
+}
+
+.mlbb-draft-timer {
+  /* Countdown number (${ch?.fontSize ?? 44}px) */
+  letter-spacing: 0.04em;
+}
+
+.mlbb-draft-phase {
+  /* PICKING / BANNING / READY label */
+  font-size: 28px;
+}
+
+/* Available widget containers:
+ * .mlbb-draft-widget-draftBg
+ * .mlbb-draft-widget-bluePicks (${bp ? `${bp.width}x${bp.height}` : ''})
+ * .mlbb-draft-widget-redPicks
+ * .mlbb-draft-widget-blueBans (${bb ? `${bb.width}x${bb.height}` : ''})
+ * .mlbb-draft-widget-redBans
+ * .mlbb-draft-widget-customFrame
+ */`;
+    updateStyle({ customCss: template });
+  };
+
   const portraitCount = Object.keys(heroMedia.portraits).length;
   const voiceCount = Object.keys(heroMedia.voicelines).length;
 
@@ -576,12 +624,35 @@ export const DraftDesigner: React.FC<DraftDesignerProps> = ({
               <span className="text-[var(--text-muted)]">{showCss ? 'Hide' : 'Expand'}</span>
             </button>
             {showCss && (
-              <div className="p-3 border-t border-[var(--border-subtle)]">
+              <div className="p-3 border-t border-[var(--border-subtle)] space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] text-[var(--text-muted)]">
+                    Edit langsung CSS layout Draft & Post-Draft secara real-time.
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={generateCssTemplate}
+                      className="studio-focus px-2.5 py-1 rounded-md bg-[var(--accent-soft)] text-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-white text-[11px] font-semibold transition cursor-pointer"
+                    >
+                      Generate CSS Template
+                    </button>
+                    {style.customCss && (
+                      <button
+                        type="button"
+                        onClick={() => updateStyle({ customCss: '' })}
+                        className="studio-focus px-2 py-1 rounded-md bg-[var(--bg-elevated)] hover:bg-[#FEE2E2] text-[11px] font-semibold text-[var(--text-muted)] hover:text-[#DC2626] cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <textarea
                   value={style.customCss}
                   onChange={(e) => updateStyle({ customCss: e.target.value }, false)}
-                  rows={4}
-                  placeholder=".mlbb-draft-widget-centerHub { backdrop-filter: blur(8px); }"
+                  rows={8}
+                  placeholder="Klik 'Generate CSS Template' untuk melihat semua selector CSS layout Draft..."
                   className="studio-focus w-full rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] p-2.5 font-mono-data text-xs text-[var(--text-primary)]"
                 />
               </div>
@@ -794,34 +865,144 @@ export const DraftDesigner: React.FC<DraftDesignerProps> = ({
                 </label>
               </div>
 
-              {/* Center Tournament Logo upload when Center Hub is selected */}
-              {selectedId === 'centerHub' && (
-                <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center gap-2">
-                  <label className="studio-focus flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer">
-                    <ImageIcon size={13} />
-                    {style.centerLogoUrl ? 'Ganti Logo Center Hub' : 'Upload Logo Center Hub'}
+              {/* Ban Hero Face Crop Focus when Ban block is selected */}
+              {(selectedId === 'blueBans' || selectedId === 'redBans') && (
+                <div className="pt-2 border-t border-[var(--border-subtle)]">
+                  <label className="block">
+                    <span className="block text-[10px] font-semibold uppercase text-[var(--text-muted)] mb-1">
+                      Ban Hero Face Focus Y ({style.banImageFocusY ?? 20}%)
+                    </span>
                     <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const f = e.target.files?.[0];
-                        if (!f) return;
-                        const url = await onUploadImage(f);
-                        updateStyle({ centerLogoUrl: url });
-                        e.target.value = '';
-                      }}
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={style.banImageFocusY ?? 20}
+                      onChange={(e) =>
+                        updateStyle({ banImageFocusY: Number(e.target.value) }, false)
+                      }
+                      className="w-full accent-[var(--accent-primary)]"
                     />
                   </label>
-                  {style.centerLogoUrl && (
-                    <button
-                      type="button"
-                      onClick={() => updateStyle({ centerLogoUrl: '' })}
-                      className="p-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[#FEE2E2] text-[var(--text-muted)] hover:text-[#DC2626] cursor-pointer"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  )}
+                </div>
+              )}
+
+              {/* Center Hub Content Align & Logo when Center Hub is selected */}
+              {selectedId === 'centerHub' && (
+                <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-2.5">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="block text-[10px] font-semibold uppercase text-[var(--text-muted)] mb-1">
+                        Timer Align Y
+                      </span>
+                      <div className="grid grid-cols-3 gap-1 bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-md p-0.5">
+                        {(
+                          [
+                            { v: 'start', label: 'Top' },
+                            { v: 'center', label: 'Mid' },
+                            { v: 'end', label: 'Bot' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.v}
+                            type="button"
+                            onClick={() => updateStyle({ centerAlignY: opt.v })}
+                            className={`py-1 rounded text-[11px] font-semibold cursor-pointer ${
+                              (style.centerAlignY ?? 'center') === opt.v
+                                ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-xs'
+                                : 'text-[var(--text-muted)]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="block text-[10px] font-semibold uppercase text-[var(--text-muted)] mb-1">
+                        Timer Align X
+                      </span>
+                      <div className="grid grid-cols-3 gap-1 bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-md p-0.5">
+                        {(
+                          [
+                            { v: 'start', label: 'Left' },
+                            { v: 'center', label: 'Mid' },
+                            { v: 'end', label: 'Right' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.v}
+                            type="button"
+                            onClick={() => updateStyle({ centerAlignX: opt.v })}
+                            className={`py-1 rounded text-[11px] font-semibold cursor-pointer ${
+                              (style.centerAlignX ?? 'center') === opt.v
+                                ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-xs'
+                                : 'text-[var(--text-muted)]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 items-center">
+                    <label className="block">
+                      <span className="block text-[10px] font-semibold uppercase text-[var(--text-muted)] mb-1">
+                        Vertical Offset ({style.centerPaddingY ?? 16}px)
+                      </span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={160}
+                        value={style.centerPaddingY ?? 16}
+                        onChange={(e) =>
+                          updateStyle({ centerPaddingY: Number(e.target.value) }, false)
+                        }
+                        className="w-full accent-[var(--accent-primary)]"
+                      />
+                    </label>
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer mt-3">
+                      <input
+                        type="checkbox"
+                        checked={style.showTournamentTitle !== false}
+                        onChange={(e) =>
+                          updateStyle({ showTournamentTitle: e.target.checked })
+                        }
+                        className="accent-[var(--accent-primary)]"
+                      />
+                      Show Title
+                    </label>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <label className="studio-focus flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer">
+                      <ImageIcon size={13} />
+                      {style.centerLogoUrl ? 'Ganti Logo Center Hub' : 'Upload Logo Center Hub'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          const url = await onUploadImage(f);
+                          updateStyle({ centerLogoUrl: url });
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    {style.centerLogoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => updateStyle({ centerLogoUrl: '' })}
+                        className="p-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[#FEE2E2] text-[var(--text-muted)] hover:text-[#DC2626] cursor-pointer"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </section>

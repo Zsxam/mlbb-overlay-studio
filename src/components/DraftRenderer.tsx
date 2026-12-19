@@ -240,7 +240,7 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
           return (
             <div
               key={idx}
-              className="relative flex-1 h-full flex flex-col items-center justify-end overflow-hidden"
+              className="mlbb-draft-ban-card relative flex-1 h-full flex flex-col items-center justify-end overflow-hidden"
               style={{
                 borderRadius: Math.max(0, w.borderRadius),
                 backgroundColor: style.cardColor || '#111827',
@@ -261,7 +261,11 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
                 <img
                   src={portrait}
                   alt={hero?.name ?? heroId}
-                  className="absolute inset-0 w-full h-full object-cover object-top grayscale opacity-65 pointer-events-none"
+                  className="absolute inset-0 w-full h-full object-cover grayscale opacity-75 pointer-events-none"
+                  style={{
+                    objectPosition: `center ${style.banImageFocusY ?? 20}%`,
+                    transform: 'scale(1.18)',
+                  }}
                 />
               )}
               {hero ? (
@@ -385,7 +389,7 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
           return (
             <div
               key={idx}
-              className="relative flex-1 h-full overflow-hidden flex flex-col justify-between"
+              className="mlbb-draft-pick-card relative flex-1 h-full overflow-hidden flex flex-col justify-between"
               style={{
                 borderRadius: w.borderRadius ?? style.borderRadius,
                 background: portrait
@@ -541,8 +545,37 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
       );
     }
 
+    const justifyY =
+      style.centerAlignY === 'start'
+        ? 'flex-start'
+        : style.centerAlignY === 'end'
+          ? 'flex-end'
+          : 'center';
+    const alignX =
+      style.centerAlignX === 'start'
+        ? 'flex-start'
+        : style.centerAlignX === 'end'
+          ? 'flex-end'
+          : 'center';
+    const textAlignX =
+      style.centerAlignX === 'start'
+        ? 'left'
+        : style.centerAlignX === 'end'
+          ? 'right'
+          : 'center';
+    const padY = Math.max(0, Math.min(180, style.centerPaddingY ?? 16));
+
     return (
-      <div className="relative w-full h-full p-4 flex flex-col items-center justify-center text-center gap-2 overflow-hidden">
+      <div
+        className="relative w-full h-full px-4 flex flex-col gap-1.5 overflow-hidden"
+        style={{
+          justifyContent: justifyY,
+          alignItems: alignX,
+          textAlign: textAlignX,
+          paddingTop: padY,
+          paddingBottom: padY,
+        }}
+      >
         {style.centerHubBgUrl && (
           <img
             src={style.centerHubBgUrl}
@@ -554,15 +587,15 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
           <img
             src={style.centerLogoUrl}
             alt="Tournament Logo"
-            className="relative z-10 max-h-[42%] max-w-[72%] object-contain pointer-events-none"
+            className="mlbb-draft-logo relative z-10 max-h-[42%] max-w-[72%] object-contain pointer-events-none"
           />
-        ) : (
-          <div className="relative z-10 text-xs font-bold uppercase tracking-[0.2em] text-slate-300/85 px-2">
+        ) : style.showTournamentTitle !== false ? (
+          <div className="mlbb-draft-title relative z-10 text-xs font-bold uppercase tracking-[0.2em] text-slate-300/85 px-2">
             {match.tournamentTitle}
           </div>
-        )}
+        ) : null}
         <div
-          className="relative z-10 font-black tabular-nums leading-none mt-1"
+          className="mlbb-draft-timer relative z-10 font-black tabular-nums leading-none mt-1"
           style={{
             fontSize: w.fontSize,
             color:
@@ -576,7 +609,7 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
           {String(countdown).padStart(2, '0')}
         </div>
         <div
-          className="relative z-10 text-xl font-black uppercase tracking-[0.16em] px-3 py-1 rounded"
+          className="mlbb-draft-phase relative z-10 text-xl font-black uppercase tracking-[0.16em] px-3 py-0.5 rounded"
           style={{ color: style.textColor || '#ffffff' }}
         >
           {phaseLabel}
