@@ -1,0 +1,353 @@
+import type { MatchData, OverlayState, ThemeConfig, WidgetId, WidgetStyle } from './types';
+
+export const CANVAS_WIDTH = 1920;
+export const CANVAS_HEIGHT = 1080;
+
+export const DEFAULT_MATCH: MatchData = {
+  tournamentTitle: 'MPL SHOWMATCH • BO3',
+  bestOf: 3,
+  gameNumber: 1,
+  timerSeconds: 608,
+  timerRunning: false,
+  timerUpdatedAt: Date.now(),
+  blueTeam: {
+    name: 'ONIC ESPORTS',
+    shortName: 'ONIC',
+    logoUrl: '',
+    color: '#38bdf8',
+    seriesScore: 1,
+    kills: 14,
+    gold: '34.2k',
+    turrets: 5,
+    lords: 1,
+  },
+  redTeam: {
+    name: 'RRQ HOSHI',
+    shortName: 'RRQ',
+    logoUrl: '',
+    color: '#f43f5e',
+    seriesScore: 1,
+    kills: 11,
+    gold: '31.8k',
+    turrets: 3,
+    lords: 0,
+  },
+};
+
+function w(
+  label: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  overrides: Partial<WidgetStyle> = {},
+): WidgetStyle {
+  return {
+    label,
+    x,
+    y,
+    width,
+    height,
+    visible: true,
+    fontSize: 22,
+    fontWeight: 700,
+    color: '#f8fafc',
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
+    borderWidth: 0,
+    borderRadius: 8,
+    textAlign: 'center',
+    zIndex: 10,
+    opacity: 1,
+    ...overrides,
+  };
+}
+
+export const PRESET_THEMES: ThemeConfig[] = [
+  {
+    id: 'mpl-esports-dark',
+    name: 'MPL Esports Dark',
+    fontFamily: "'Rajdhani', sans-serif",
+    customCss: '',
+    frameImageUrl: '',
+    widgets: {
+      scoreboardBg: w('Scoreboard Bar', 310, 14, 1300, 68, {
+        backgroundColor: 'rgba(10, 15, 28, 0.92)',
+        borderColor: 'rgba(148, 163, 184, 0.28)',
+        borderWidth: 1,
+        borderRadius: 12,
+        zIndex: 1,
+      }),
+      tournamentBadge: w('Tournament Badge', 820, 86, 280, 26, {
+        fontSize: 14,
+        fontWeight: 700,
+        color: '#cbd5e1',
+        backgroundColor: 'rgba(15, 23, 42, 0.88)',
+        borderColor: 'rgba(148, 163, 184, 0.25)',
+        borderWidth: 1,
+        borderRadius: 6,
+        zIndex: 5,
+      }),
+      blueLogo: w('Blue Logo', 324, 22, 52, 52, {
+        backgroundColor: 'rgba(56, 189, 248, 0.14)',
+        borderColor: '#38bdf8',
+        borderWidth: 2,
+        borderRadius: 10,
+      }),
+      blueName: w('Blue Name', 386, 24, 150, 48, {
+        fontSize: 28,
+        fontWeight: 800,
+        textAlign: 'left',
+        color: '#f8fafc',
+      }),
+      blueSeries: w('Blue Series', 540, 26, 44, 44, {
+        fontSize: 26,
+        fontWeight: 800,
+        color: '#38bdf8',
+        backgroundColor: 'rgba(56, 189, 248, 0.14)',
+        borderColor: 'rgba(56, 189, 248, 0.45)',
+        borderWidth: 1,
+        borderRadius: 8,
+      }),
+      blueLords: w('Blue Lords', 596, 26, 62, 44, {
+        fontSize: 20,
+        color: '#c084fc',
+      }),
+      blueTurrets: w('Blue Turrets', 662, 26, 66, 44, {
+        fontSize: 20,
+        color: '#38bdf8',
+      }),
+      blueGold: w('Blue Gold', 732, 26, 98, 44, {
+        fontSize: 21,
+        color: '#fbbf24',
+      }),
+      blueKills: w('Blue Kills', 836, 20, 68, 56, {
+        fontSize: 38,
+        fontWeight: 800,
+        color: '#38bdf8',
+      }),
+      timer: w('Match Timer', 908, 22, 104, 52, {
+        fontSize: 28,
+        fontWeight: 800,
+        color: '#ffffff',
+        backgroundColor: 'rgba(30, 41, 59, 0.9)',
+        borderColor: 'rgba(148, 163, 184, 0.3)',
+        borderWidth: 1,
+        borderRadius: 8,
+      }),
+      redKills: w('Red Kills', 1016, 20, 68, 56, {
+        fontSize: 38,
+        fontWeight: 800,
+        color: '#f43f5e',
+      }),
+      redGold: w('Red Gold', 1090, 26, 98, 44, {
+        fontSize: 21,
+        color: '#fbbf24',
+      }),
+      redTurrets: w('Red Turrets', 1192, 26, 66, 44, {
+        fontSize: 20,
+        color: '#f43f5e',
+      }),
+      redLords: w('Red Lords', 1262, 26, 62, 44, {
+        fontSize: 20,
+        color: '#c084fc',
+      }),
+      redSeries: w('Red Series', 1336, 26, 44, 44, {
+        fontSize: 26,
+        fontWeight: 800,
+        color: '#f43f5e',
+        backgroundColor: 'rgba(244, 63, 94, 0.14)',
+        borderColor: 'rgba(244, 63, 94, 0.45)',
+        borderWidth: 1,
+        borderRadius: 8,
+      }),
+      redName: w('Red Name', 1384, 24, 150, 48, {
+        fontSize: 28,
+        fontWeight: 800,
+        textAlign: 'right',
+        color: '#f8fafc',
+      }),
+      redLogo: w('Red Logo', 1544, 22, 52, 52, {
+        backgroundColor: 'rgba(244, 63, 94, 0.14)',
+        borderColor: '#f43f5e',
+        borderWidth: 2,
+        borderRadius: 10,
+      }),
+    },
+  },
+  {
+    id: 'minimal-compact',
+    name: 'Minimalist Compact',
+    fontFamily: "'Inter', sans-serif",
+    customCss: '',
+    frameImageUrl: '',
+    widgets: {
+      scoreboardBg: w('Scoreboard Bar', 480, 16, 960, 56, {
+        backgroundColor: 'rgba(15, 23, 42, 0.85)',
+        borderColor: 'rgba(255, 255, 255, 0.14)',
+        borderWidth: 1,
+        borderRadius: 999,
+        zIndex: 1,
+      }),
+      tournamentBadge: w('Tournament Badge', 840, 78, 240, 22, {
+        visible: false,
+        fontSize: 12,
+        color: '#94a3b8',
+      }),
+      blueLogo: w('Blue Logo', 494, 22, 44, 44, {
+        borderRadius: 999,
+        borderColor: '#38bdf8',
+        borderWidth: 2,
+      }),
+      blueName: w('Blue Name', 548, 22, 110, 44, {
+        fontSize: 20,
+        fontWeight: 800,
+        textAlign: 'left',
+      }),
+      blueSeries: w('Blue Series', 662, 28, 32, 32, {
+        fontSize: 16,
+        color: '#38bdf8',
+        backgroundColor: 'rgba(56, 189, 248, 0.15)',
+        borderRadius: 999,
+      }),
+      blueLords: w('Blue Lords', 700, 28, 48, 32, { visible: false, fontSize: 16, color: '#c084fc' }),
+      blueTurrets: w('Blue Turrets', 706, 26, 54, 36, { fontSize: 16, color: '#94a3b8' }),
+      blueGold: w('Blue Gold', 762, 26, 80, 36, { fontSize: 16, color: '#fbbf24' }),
+      blueKills: w('Blue Kills', 848, 22, 56, 44, {
+        fontSize: 30,
+        fontWeight: 800,
+        color: '#38bdf8',
+      }),
+      timer: w('Match Timer', 910, 24, 100, 40, {
+        fontSize: 22,
+        fontWeight: 700,
+        backgroundColor: 'rgba(255, 255, 255, 0.08)',
+        borderRadius: 999,
+      }),
+      redKills: w('Red Kills', 1016, 22, 56, 44, {
+        fontSize: 30,
+        fontWeight: 800,
+        color: '#f43f5e',
+      }),
+      redGold: w('Red Gold', 1078, 26, 80, 36, { fontSize: 16, color: '#fbbf24' }),
+      redTurrets: w('Red Turrets', 1160, 26, 54, 36, { fontSize: 16, color: '#94a3b8' }),
+      redLords: w('Red Lords', 1172, 28, 48, 32, { visible: false, fontSize: 16, color: '#c084fc' }),
+      redSeries: w('Red Series', 1226, 28, 32, 32, {
+        fontSize: 16,
+        color: '#f43f5e',
+        backgroundColor: 'rgba(244, 63, 94, 0.15)',
+        borderRadius: 999,
+      }),
+      redName: w('Red Name', 1262, 22, 110, 44, {
+        fontSize: 20,
+        fontWeight: 800,
+        textAlign: 'right',
+      }),
+      redLogo: w('Red Logo', 1382, 22, 44, 44, {
+        borderRadius: 999,
+        borderColor: '#f43f5e',
+        borderWidth: 2,
+      }),
+    },
+  },
+  {
+    id: 'neon-cyber',
+    name: 'Neon Cyber',
+    fontFamily: "'Orbitron', sans-serif",
+    customCss: '',
+    frameImageUrl: '',
+    widgets: {
+      scoreboardBg: w('Scoreboard Bar', 280, 12, 1360, 74, {
+        backgroundColor: 'rgba(6, 8, 20, 0.94)',
+        borderColor: '#22d3ee',
+        borderWidth: 2,
+        borderRadius: 4,
+        zIndex: 1,
+      }),
+      tournamentBadge: w('Tournament Badge', 800, 90, 320, 26, {
+        fontSize: 12,
+        fontWeight: 700,
+        color: '#22d3ee',
+        backgroundColor: 'rgba(6, 8, 20, 0.92)',
+        borderColor: 'rgba(34, 211, 238, 0.5)',
+        borderWidth: 1,
+        borderRadius: 2,
+      }),
+      blueLogo: w('Blue Logo', 296, 22, 54, 54, {
+        backgroundColor: 'rgba(34, 211, 238, 0.12)',
+        borderColor: '#22d3ee',
+        borderWidth: 2,
+        borderRadius: 4,
+      }),
+      blueName: w('Blue Name', 362, 24, 160, 50, {
+        fontSize: 22,
+        fontWeight: 800,
+        textAlign: 'left',
+        color: '#e0f2fe',
+      }),
+      blueSeries: w('Blue Series', 530, 26, 46, 46, {
+        fontSize: 22,
+        color: '#22d3ee',
+        backgroundColor: 'rgba(34, 211, 238, 0.14)',
+        borderColor: '#22d3ee',
+        borderWidth: 1,
+        borderRadius: 2,
+      }),
+      blueLords: w('Blue Lords', 586, 28, 64, 42, { fontSize: 17, color: '#e879f9' }),
+      blueTurrets: w('Blue Turrets', 654, 28, 64, 42, { fontSize: 17, color: '#22d3ee' }),
+      blueGold: w('Blue Gold', 724, 28, 98, 42, { fontSize: 17, color: '#facc15' }),
+      blueKills: w('Blue Kills', 828, 22, 72, 54, {
+        fontSize: 32,
+        fontWeight: 900,
+        color: '#22d3ee',
+      }),
+      timer: w('Match Timer', 904, 22, 112, 54, {
+        fontSize: 22,
+        fontWeight: 800,
+        color: '#ffffff',
+        backgroundColor: 'rgba(34, 211, 238, 0.12)',
+        borderColor: 'rgba(34, 211, 238, 0.5)',
+        borderWidth: 1,
+        borderRadius: 2,
+      }),
+      redKills: w('Red Kills', 1020, 22, 72, 54, {
+        fontSize: 32,
+        fontWeight: 900,
+        color: '#f472b6',
+      }),
+      redGold: w('Red Gold', 1098, 28, 98, 42, { fontSize: 17, color: '#facc15' }),
+      redTurrets: w('Red Turrets', 1202, 28, 64, 42, { fontSize: 17, color: '#f472b6' }),
+      redLords: w('Red Lords', 1270, 28, 64, 42, { fontSize: 17, color: '#e879f9' }),
+      redSeries: w('Red Series', 1344, 26, 46, 46, {
+        fontSize: 22,
+        color: '#f472b6',
+        backgroundColor: 'rgba(244, 114, 182, 0.14)',
+        borderColor: '#f472b6',
+        borderWidth: 1,
+        borderRadius: 2,
+      }),
+      redName: w('Red Name', 1398, 24, 160, 50, {
+        fontSize: 22,
+        fontWeight: 800,
+        textAlign: 'right',
+        color: '#fce7f3',
+      }),
+      redLogo: w('Red Logo', 1570, 22, 54, 54, {
+        backgroundColor: 'rgba(244, 114, 182, 0.12)',
+        borderColor: '#f472b6',
+        borderWidth: 2,
+        borderRadius: 4,
+      }),
+    },
+  },
+];
+
+export const WIDGET_IDS: WidgetId[] = Object.keys(PRESET_THEMES[0].widgets) as WidgetId[];
+
+export function createDefaultState(): OverlayState {
+  return {
+    match: structuredClone(DEFAULT_MATCH),
+    theme: structuredClone(PRESET_THEMES[0]),
+    updatedAt: Date.now(),
+  };
+}
