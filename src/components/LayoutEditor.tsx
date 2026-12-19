@@ -539,6 +539,25 @@ export const LayoutEditor: React.FC<LayoutEditorProps> = ({
 
           <button
             type="button"
+            onClick={() =>
+              commitTheme({
+                ...theme,
+                showStatIcons: theme.showStatIcons === false ? true : false,
+              })
+            }
+            title="Show or hide Coin, Turret, Turtle, and Lord icons"
+            className={`studio-focus inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border ${
+              theme.showStatIcons !== false
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border-[var(--accent-primary)]/30'
+                : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-transparent'
+            }`}
+          >
+            {theme.showStatIcons !== false ? <Eye size={14} /> : <EyeOff size={14} />}
+            Stat Icons
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowGrid((v) => !v)}
             className={`studio-focus inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border ${
               showGrid

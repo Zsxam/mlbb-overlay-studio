@@ -67,14 +67,51 @@ export interface ThemeConfig {
   id: string;
   name: string;
   fontFamily: string;
+  showStatIcons: boolean;
   customCss: string;
   frameImageUrl: string;
   widgets: Record<WidgetId, WidgetStyle>;
 }
 
+export type LaneRole = 'EXP' | 'Jungle' | 'Mid' | 'Gold' | 'Roam';
+
+export interface DraftPickSlot {
+  heroId: string;
+  playerName: string;
+  lane: LaneRole;
+}
+
+export interface DraftStyleConfig {
+  fontFamily: string;
+  bgColor: string;
+  borderColor: string;
+  showPlayerNames: boolean;
+  showLaneBadges: boolean;
+  showBansInPostDraft: boolean;
+  customHeroImages: Record<string, string>;
+  customCss: string;
+}
+
+export interface DraftData {
+  banMode: 6 | 10;
+  activeSide: 'blue' | 'red';
+  activePhase: 'ban' | 'pick' | 'ready';
+  activeSlotIndex: number;
+  timerSeconds: number;
+  timerRunning: boolean;
+  timerUpdatedAt: number;
+  blueBans: string[];
+  redBans: string[];
+  bluePicks: DraftPickSlot[];
+  redPicks: DraftPickSlot[];
+  globalBans: string[];
+  style: DraftStyleConfig;
+}
+
 export interface OverlayState {
   match: MatchData;
   theme: ThemeConfig;
+  draft: DraftData;
   updatedAt: number;
 }
 
@@ -82,6 +119,7 @@ export type ClientMessage =
   | { type: 'state:update'; payload: Partial<OverlayState> }
   | { type: 'match:update'; payload: Partial<MatchData> }
   | { type: 'theme:update'; payload: ThemeConfig }
+  | { type: 'draft:update'; payload: Partial<DraftData> }
   | { type: 'state:reset' };
 
 export type ServerMessage =

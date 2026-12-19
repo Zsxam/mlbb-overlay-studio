@@ -5,7 +5,7 @@ import { createNodeWebSocket } from '@hono/node-ws';
 import type { WSContext } from 'hono/ws';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createDefaultState, normalizeMatch, normalizeTheme } from '../shared/presets';
+import { createDefaultState, normalizeDraft, normalizeMatch, normalizeTheme } from '../shared/presets';
 import type { ClientMessage, OverlayState, ServerMessage } from '../shared/types';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -26,6 +26,7 @@ function loadState(): OverlayState {
           ...parsed,
           match: normalizeMatch(parsed.match),
           theme: normalizeTheme(parsed.theme),
+          draft: normalizeDraft(parsed.draft),
         };
       }
     }
@@ -75,6 +76,7 @@ app.put('/api/state', async (c) => {
   state = {
     match: body.match ? { ...state.match, ...body.match } : state.match,
     theme: body.theme ?? state.theme,
+    draft: body.draft ? normalizeDraft({ ...state.draft, ...body.draft }) : state.draft,
     updatedAt: Date.now(),
   };
   persistState();
@@ -134,10 +136,19 @@ app.get(
             theme: msg.payload,
             updatedAt: Date.now(),
           };
+        } else if (msg.type === 'draft:update') {
+          state = {
+            ...state,
+            draft: normalizeDraft({ ...state.draft, ...msg.payload }),
+            updatedAt: Date.now(),
+          };
         } else if (msg.type === 'state:update') {
           state = {
             match: msg.payload.match ? { ...state.match, ...msg.payload.match } : state.match,
             theme: msg.payload.theme ?? state.theme,
+            draft: msg.payload.draft
+              ? normalizeDraft({ ...state.draft, ...msg.payload.draft })
+              : state.draft,
             updatedAt: Date.now(),
           };
         } else if (msg.type === 'state:reset') {
@@ -170,7 +181,9 @@ if (fs.existsSync(DIST_DIR)) {
 const server = serve({ fetch: app.fetch, port: PORT }, (info) => {
   console.log(`\n  MLBB Overlay Studio Server running!`);
   console.log(`  Control Panel : http://localhost:${info.port}`);
-  console.log(`  OBS Overlay   : http://localhost:${info.port}/overlay/scoreboard\n`);
+  console.log(`  Scoreboard    : http://localhost:${info.port}/overlay/scoreboard`);
+  console.log(`  Draft Pick    : http://localhost:${info.port}/overlay/draft`);
+  console.log(`  Post-Draft    : http://localhost:${info.port}/overlay/postdraft\n`);
 });
 
 injectWebSocket(server);

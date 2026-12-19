@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createDefaultState, normalizeMatch, normalizeTheme } from '@shared/presets';
-import type { ClientMessage, MatchData, OverlayState, ServerMessage, ThemeConfig } from '@shared/types';
+import { createDefaultState, normalizeDraft, normalizeMatch, normalizeTheme } from '@shared/presets';
+import type {
+  ClientMessage,
+  DraftData,
+  MatchData,
+  OverlayState,
+  ServerMessage,
+  ThemeConfig,
+} from '@shared/types';
 
 const STORAGE_KEY = 'mlbb-overlay-studio:state:v1';
 const CHANNEL_NAME = 'mlbb-overlay-studio-sync';
@@ -15,6 +22,7 @@ function loadLocalFallback(): OverlayState {
           ...parsed,
           match: normalizeMatch(parsed.match),
           theme: normalizeTheme(parsed.theme),
+          draft: normalizeDraft(parsed.draft),
         };
       }
     }
@@ -68,6 +76,7 @@ export function useOverlayStore() {
                 ...msg.payload,
                 match: normalizeMatch(msg.payload.match),
                 theme: normalizeTheme(msg.payload.theme),
+                draft: normalizeDraft(msg.payload.draft),
               };
               setState(normalized);
               try {
@@ -153,6 +162,22 @@ export function useOverlayStore() {
     [syncOut],
   );
 
+  const updateDraft = useCallback(
+    (patch: Partial<DraftData>) => {
+      setState((prev) => {
+        const nextDraft = normalizeDraft({ ...prev.draft, ...patch });
+        const next: OverlayState = {
+          ...prev,
+          draft: nextDraft,
+          updatedAt: Date.now(),
+        };
+        syncOut(next, { type: 'draft:update', payload: patch });
+        return next;
+      });
+    },
+    [syncOut],
+  );
+
   const resetAll = useCallback(() => {
     const fresh = createDefaultState();
     setState(fresh);
@@ -185,6 +210,7 @@ export function useOverlayStore() {
     mode,
     updateMatch,
     updateTheme,
+    updateDraft,
     resetAll,
     uploadImage,
   };

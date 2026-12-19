@@ -1,4 +1,11 @@
-import type { MatchData, OverlayState, ThemeConfig, WidgetId, WidgetStyle } from './types';
+import type {
+  DraftData,
+  MatchData,
+  OverlayState,
+  ThemeConfig,
+  WidgetId,
+  WidgetStyle,
+} from './types';
 
 export const CANVAS_WIDTH = 1920;
 export const CANVAS_HEIGHT = 1080;
@@ -70,6 +77,7 @@ export const PRESET_THEMES: ThemeConfig[] = [
     id: 'mpl-esports-dark',
     name: 'MPL Esports Dark',
     fontFamily: "'Rajdhani', sans-serif",
+    showStatIcons: true,
     customCss: '',
     frameImageUrl: '',
     widgets: {
@@ -192,6 +200,7 @@ export const PRESET_THEMES: ThemeConfig[] = [
     id: 'minimal-compact',
     name: 'Minimalist Compact',
     fontFamily: "'Inter', sans-serif",
+    showStatIcons: true,
     customCss: '',
     frameImageUrl: '',
     widgets: {
@@ -272,6 +281,7 @@ export const PRESET_THEMES: ThemeConfig[] = [
     id: 'neon-cyber',
     name: 'Neon Cyber',
     fontFamily: "'Orbitron', sans-serif",
+    showStatIcons: true,
     customCss: '',
     frameImageUrl: '',
     widgets: {
@@ -367,6 +377,43 @@ export const PRESET_THEMES: ThemeConfig[] = [
 
 export const WIDGET_IDS: WidgetId[] = Object.keys(PRESET_THEMES[0].widgets) as WidgetId[];
 
+export const DEFAULT_DRAFT: DraftData = {
+  banMode: 10,
+  activeSide: 'blue',
+  activePhase: 'pick',
+  activeSlotIndex: 0,
+  timerSeconds: 30,
+  timerRunning: false,
+  timerUpdatedAt: Date.now(),
+  blueBans: ['fanny', 'ling', 'zhuxin', 'chip', ''],
+  redBans: ['hayabusa', 'suyou', 'mathilda', 'harith', ''],
+  bluePicks: [
+    { heroId: 'arlott', playerName: 'Lutpiii', lane: 'EXP' },
+    { heroId: 'joy', playerName: 'Kairi', lane: 'Jungle' },
+    { heroId: 'valentina', playerName: 'Sanz', lane: 'Mid' },
+    { heroId: 'claude', playerName: 'CW', lane: 'Gold' },
+    { heroId: 'tigreal', playerName: 'Kiboy', lane: 'Roam' },
+  ],
+  redPicks: [
+    { heroId: 'terizla', playerName: 'Dyrennn', lane: 'EXP' },
+    { heroId: 'nolan', playerName: 'Sutsujin', lane: 'Jungle' },
+    { heroId: 'pharsa', playerName: 'Rinz', lane: 'Mid' },
+    { heroId: 'beatrix', playerName: 'Skylar', lane: 'Gold' },
+    { heroId: 'khufra', playerName: 'Idok', lane: 'Roam' },
+  ],
+  globalBans: [],
+  style: {
+    fontFamily: "'Rajdhani', sans-serif",
+    bgColor: 'rgba(11, 14, 22, 0.94)',
+    borderColor: 'rgba(148, 163, 184, 0.25)',
+    showPlayerNames: true,
+    showLaneBadges: true,
+    showBansInPostDraft: true,
+    customHeroImages: {},
+    customCss: '',
+  },
+};
+
 export function normalizeTheme(theme: ThemeConfig): ThemeConfig {
   const defaults = PRESET_THEMES[0].widgets;
   const merged = { ...theme.widgets };
@@ -375,7 +422,11 @@ export function normalizeTheme(theme: ThemeConfig): ThemeConfig {
       merged[id] = structuredClone(defaults[id]);
     }
   }
-  return { ...theme, widgets: merged };
+  return {
+    ...theme,
+    showStatIcons: theme.showStatIcons ?? true,
+    widgets: merged,
+  };
 }
 
 export function normalizeMatch(match: MatchData): MatchData {
@@ -387,10 +438,41 @@ export function normalizeMatch(match: MatchData): MatchData {
   };
 }
 
+export function normalizeDraft(draft?: Partial<DraftData>): DraftData {
+  if (!draft) return structuredClone(DEFAULT_DRAFT);
+  return {
+    ...structuredClone(DEFAULT_DRAFT),
+    ...draft,
+    blueBans:
+      Array.isArray(draft.blueBans) && draft.blueBans.length === 5
+        ? draft.blueBans
+        : structuredClone(DEFAULT_DRAFT.blueBans),
+    redBans:
+      Array.isArray(draft.redBans) && draft.redBans.length === 5
+        ? draft.redBans
+        : structuredClone(DEFAULT_DRAFT.redBans),
+    bluePicks:
+      Array.isArray(draft.bluePicks) && draft.bluePicks.length === 5
+        ? draft.bluePicks
+        : structuredClone(DEFAULT_DRAFT.bluePicks),
+    redPicks:
+      Array.isArray(draft.redPicks) && draft.redPicks.length === 5
+        ? draft.redPicks
+        : structuredClone(DEFAULT_DRAFT.redPicks),
+    globalBans: Array.isArray(draft.globalBans) ? draft.globalBans : [],
+    style: {
+      ...DEFAULT_DRAFT.style,
+      ...(draft.style ?? {}),
+      customHeroImages: { ...(draft.style?.customHeroImages ?? {}) },
+    },
+  };
+}
+
 export function createDefaultState(): OverlayState {
   return {
     match: structuredClone(DEFAULT_MATCH),
     theme: structuredClone(PRESET_THEMES[0]),
+    draft: structuredClone(DEFAULT_DRAFT),
     updatedAt: Date.now(),
   };
 }

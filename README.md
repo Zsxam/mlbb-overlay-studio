@@ -42,7 +42,8 @@ npm start
 - [x] Real-time Scoreboard Operator & WebSocket Sync
 - [x] Visual 1920×1080 Drag-and-Drop Layout Editor & Theme Presets
 - [x] JSON Layout Export / Import & Custom PNG Frame Upload
-- [ ] Draft Pick & Ban Broadcast Overlay (6-Ban & 10-Ban)
-- [ ] Post-Game Stats & Match Schedule Overlays
+- [x] Draft Pick & Ban Broadcast Overlay (6-Ban, 10-Ban & Global Ban)
+- [x] Auto-Synced Post-Draft Matchup Overlay
+- [ ] Post-Game Stats, MVP Spotlight & Live CSS Notifications
 - [ ] Optional Lightweight Screen-Region OCR Bridge
 - [ ] Single-Executable Desktop Release (`.exe`)

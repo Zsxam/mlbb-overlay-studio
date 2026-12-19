@@ -195,7 +195,7 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
       case 'blueGold':
         return (
           <span className="inline-flex items-center gap-1 tabular-nums">
-            <Coins size={iconSize} className="shrink-0 opacity-90" />
+            {theme.showStatIcons !== false && <Coins size={iconSize} className="shrink-0 opacity-90" />}
             {match.blueTeam.gold}
           </span>
         );
@@ -203,13 +203,13 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
         return (
           <span className="inline-flex items-center gap-1 tabular-nums">
             {match.redTeam.gold}
-            <Coins size={iconSize} className="shrink-0 opacity-90" />
+            {theme.showStatIcons !== false && <Coins size={iconSize} className="shrink-0 opacity-90" />}
           </span>
         );
       case 'blueTurrets':
         return (
           <span className="inline-flex items-center gap-1 tabular-nums">
-            <Shield size={iconSize} className="shrink-0 opacity-90" />
+            {theme.showStatIcons !== false && <Shield size={iconSize} className="shrink-0 opacity-90" />}
             {match.blueTeam.turrets}
           </span>
         );
@@ -217,13 +217,13 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
         return (
           <span className="inline-flex items-center gap-1 tabular-nums">
             {match.redTeam.turrets}
-            <Shield size={iconSize} className="shrink-0 opacity-90" />
+            {theme.showStatIcons !== false && <Shield size={iconSize} className="shrink-0 opacity-90" />}
           </span>
         );
       case 'blueTurtles':
         return (
           <span className="inline-flex items-center gap-1 tabular-nums">
-            <TurtleIcon size={iconSize} />
+            {theme.showStatIcons !== false && <TurtleIcon size={iconSize} />}
             {match.blueTeam.turtles}
           </span>
         );
@@ -231,13 +231,13 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
         return (
           <span className="inline-flex items-center gap-1 tabular-nums">
             {match.redTeam.turtles}
-            <TurtleIcon size={iconSize} />
+            {theme.showStatIcons !== false && <TurtleIcon size={iconSize} />}
           </span>
         );
       case 'blueLords':
         return (
           <span className="inline-flex items-center gap-1 tabular-nums">
-            <Crown size={iconSize} className="shrink-0 opacity-90" />
+            {theme.showStatIcons !== false && <Crown size={iconSize} className="shrink-0 opacity-90" />}
             {match.blueTeam.lords}
           </span>
         );
@@ -245,7 +245,7 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
         return (
           <span className="inline-flex items-center gap-1 tabular-nums">
             {match.redTeam.lords}
-            <Crown size={iconSize} className="shrink-0 opacity-90" />
+            {theme.showStatIcons !== false && <Crown size={iconSize} className="shrink-0 opacity-90" />}
           </span>
         );
     }

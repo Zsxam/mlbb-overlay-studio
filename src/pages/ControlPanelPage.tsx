@@ -12,8 +12,11 @@ import {
   Swords,
   Trophy,
 } from 'lucide-react';
+import { DraftControls } from '@/components/DraftControls';
+import { DraftRenderer } from '@/components/DraftRenderer';
 import { LayoutEditor } from '@/components/LayoutEditor';
 import { MatchControls } from '@/components/MatchControls';
+import { PostDraftRenderer } from '@/components/PostDraftRenderer';
 import { ScoreboardRenderer } from '@/components/ScoreboardRenderer';
 import { useOverlayStore } from '@/hooks/useOverlayStore';
 
@@ -42,7 +45,7 @@ const SCENES: SceneMeta[] = [
     id: 'draft',
     label: 'Draft Pick',
     route: '/overlay/draft',
-    ready: false,
+    ready: true,
     icon: <ShieldAlert size={16} />,
     summary: 'Unified 6-Ban / 10-Ban draft engine with Global Ban tracker and turn timer.',
   },
@@ -50,7 +53,7 @@ const SCENES: SceneMeta[] = [
     id: 'postdraft',
     label: 'Post-Draft',
     route: '/overlay/postdraft',
-    ready: false,
+    ready: true,
     icon: <Swords size={16} />,
     summary: 'Auto-synced matchup screen populated directly from Draft Pick state.',
   },
@@ -65,7 +68,8 @@ const SCENES: SceneMeta[] = [
 ];
 
 export const ControlPanelPage: React.FC = () => {
-  const { state, mode, updateMatch, updateTheme, resetAll, uploadImage } = useOverlayStore();
+  const { state, mode, updateMatch, updateTheme, updateDraft, resetAll, uploadImage } =
+    useOverlayStore();
   const [scene, setScene] = useState<SceneId>('scoreboard');
   const [tab, setTab] = useState<ScoreboardTab>('operator');
   const [copied, setCopied] = useState(false);
@@ -282,6 +286,93 @@ export const ControlPanelPage: React.FC = () => {
                 />
               )}
             </>
+          ) : scene === 'draft' ? (
+            <>
+              <section className="rounded-xl bg-[var(--monitor-bezel)] border border-[#2a2c32] p-2.5 shadow-sm">
+                <div className="flex items-center justify-between px-1.5 pb-2 text-[11px] text-neutral-400">
+                  <span className="inline-flex items-center gap-2 font-mono-data uppercase tracking-wider">
+                    <span className="w-2 h-2 rounded-full bg-[var(--accent-primary)]" />
+                    PGM Output • Draft ({state.draft.banMode}-Ban)
+                  </span>
+                  <span className="font-medium text-neutral-300">
+                    Global Bans: {state.draft.globalBans.length}
+                  </span>
+                </div>
+                <div className="w-full h-44 sm:h-56 rounded-lg overflow-hidden monitor-checkerboard border border-white/10 relative">
+                  <div className="w-full aspect-video absolute bottom-0 left-0">
+                    <DraftRenderer match={state.match} draft={state.draft} />
+                  </div>
+                </div>
+              </section>
+
+              <DraftControls
+                match={state.match}
+                draft={state.draft}
+                onUpdateDraft={updateDraft}
+                onUploadImage={uploadImage}
+              />
+            </>
+          ) : scene === 'postdraft' ? (
+            <div className="space-y-4">
+              <section className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                    Auto-Synced from Draft Pick
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Every hero pick, ban, lane, player name, and team logo updates automatically here and in OBS.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={state.draft.style.showBansInPostDraft}
+                      onChange={(e) =>
+                        updateDraft({
+                          style: { ...state.draft.style, showBansInPostDraft: e.target.checked },
+                        })
+                      }
+                      className="accent-[var(--accent-primary)]"
+                    />
+                    Show Bans
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={state.draft.style.showPlayerNames}
+                      onChange={(e) =>
+                        updateDraft({
+                          style: { ...state.draft.style, showPlayerNames: e.target.checked },
+                        })
+                      }
+                      className="accent-[var(--accent-primary)]"
+                    />
+                    Show Players
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setScene('draft')}
+                    className="studio-focus px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
+                  >
+                    Edit in Draft Pick
+                  </button>
+                </div>
+              </section>
+
+              <section className="rounded-xl bg-[var(--monitor-bezel)] border border-[#2a2c32] p-2.5 shadow-sm">
+                <div className="flex items-center justify-between px-1.5 pb-2 text-[11px] text-neutral-400">
+                  <span className="inline-flex items-center gap-2 font-mono-data uppercase tracking-wider">
+                    <span className="w-2 h-2 rounded-full bg-[var(--accent-primary)]" />
+                    PGM Output • Post-Draft Matchup (1920×1080)
+                  </span>
+                  <span className="font-mono-data text-neutral-300">/overlay/postdraft</span>
+                </div>
+                <div className="w-full aspect-video rounded-lg overflow-hidden monitor-checkerboard border border-white/10">
+                  <PostDraftRenderer match={state.match} draft={state.draft} />
+                </div>
+              </section>
+            </div>
           ) : (
             <section className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-8 max-w-2xl">
               <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-[var(--accent-soft)] text-[var(--accent-primary)] text-xs font-semibold mb-4">
