@@ -797,6 +797,7 @@ export const DEFAULT_DRAFT: DraftData = {
   activeSide: 'blue',
   activePhase: 'ban',
   activeSlotIndex: 0,
+  activeSlotIndices: [0],
   timerSeconds: 30,
   timerRunning: false,
   timerUpdatedAt: Date.now(),

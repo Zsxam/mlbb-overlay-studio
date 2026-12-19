@@ -223,6 +223,11 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
     const bans = (isBlue ? draft.blueBans : draft.redBans).slice(0, banCount);
     const accent = isBlue ? blueColor : redColor;
 
+    const activeIndices =
+      draft.activeSlotIndices && draft.activeSlotIndices.length > 0
+        ? draft.activeSlotIndices
+        : [draft.activeSlotIndex];
+
     return (
       <div
         className="w-full h-full flex"
@@ -235,21 +240,35 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
           const hero = heroId ? getHeroById(heroId) : undefined;
           const portrait = getPortrait(heroId);
           const isActive =
-            draft.activePhase === 'ban' && draft.activeSide === side && draft.activeSlotIndex === idx;
+            draft.activePhase === 'ban' &&
+            draft.activeSide === side &&
+            activeIndices.includes(idx);
 
           return (
             <div
               key={idx}
-              className="mlbb-draft-ban-card relative flex-1 h-full flex flex-col items-center justify-end overflow-hidden"
-              style={{
-                borderRadius: Math.max(0, w.borderRadius),
-                backgroundColor: style.cardColor || '#111827',
-                border: `${Math.max(1, style.borderWidth)}px solid ${
-                  isActive ? accent : style.borderColor
-                }`,
-                boxShadow: isActive ? `0 0 14px ${accent}66` : undefined,
-              }}
+              className={`mlbb-draft-ban-card relative flex-1 h-full flex flex-col items-center justify-end overflow-hidden ${
+                isActive ? 'draft-slot-active' : ''
+              }`}
+              style={
+                {
+                  borderRadius: Math.max(0, w.borderRadius),
+                  backgroundColor: style.cardColor || '#111827',
+                  border: `${Math.max(1, style.borderWidth)}px solid ${
+                    isActive ? accent : style.borderColor
+                  }`,
+                  '--active-glow': accent,
+                } as React.CSSProperties
+              }
             >
+              {isActive && (
+                <div
+                  className="draft-slot-sweep absolute inset-y-0 w-1/2 pointer-events-none z-20"
+                  style={{
+                    background: `linear-gradient(90deg, transparent, ${accent}55, transparent)`,
+                  }}
+                />
+              )}
               {style.banCardBgUrl && (
                 <img
                   src={style.banCardBgUrl}
@@ -297,6 +316,11 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
     const accent = isBlue ? blueColor : redColor;
     const isVerticalStack = w.direction === 'column';
 
+    const activeIndices =
+      draft.activeSlotIndices && draft.activeSlotIndices.length > 0
+        ? draft.activeSlotIndices
+        : [draft.activeSlotIndex];
+
     return (
       <div
         className="w-full h-full flex"
@@ -312,7 +336,8 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
           const isActive =
             draft.activePhase === 'pick' &&
             draft.activeSide === side &&
-            draft.activeSlotIndex === idx;
+            activeIndices.includes(idx) &&
+            !slot.heroId;
           const isSpeaking = Boolean(slot.heroId && speakingHero === slot.heroId);
 
           if (isVerticalStack) {
@@ -322,14 +347,24 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
                 key={idx}
                 className={`relative flex-1 overflow-hidden flex items-center gap-3 px-3 ${
                   isBlue ? 'flex-row' : 'flex-row-reverse text-right'
-                }`}
-                style={{
-                  borderRadius: style.borderRadius,
-                  backgroundColor: style.cardColor || '#111827',
-                  border: `${style.borderWidth}px solid ${isActive ? accent : style.borderColor}`,
-                  boxShadow: isActive ? `0 0 18px ${accent}55` : undefined,
-                }}
+                } ${isActive ? 'draft-slot-active' : ''}`}
+                style={
+                  {
+                    borderRadius: style.borderRadius,
+                    backgroundColor: style.cardColor || '#111827',
+                    border: `${style.borderWidth}px solid ${isActive ? accent : style.borderColor}`,
+                    '--active-glow': accent,
+                  } as React.CSSProperties
+                }
               >
+                {isActive && (
+                  <div
+                    className="draft-slot-sweep absolute inset-y-0 w-1/2 pointer-events-none z-20"
+                    style={{
+                      background: `linear-gradient(90deg, transparent, ${accent}45, transparent)`,
+                    }}
+                  />
+                )}
                 {style.pickCardBgUrl && (
                   <img
                     src={style.pickCardBgUrl}
@@ -389,18 +424,30 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
           return (
             <div
               key={idx}
-              className="mlbb-draft-pick-card relative flex-1 h-full overflow-hidden flex flex-col justify-between"
-              style={{
-                borderRadius: w.borderRadius ?? style.borderRadius,
-                background: portrait
-                  ? style.cardColor || '#111827'
-                  : hero
-                    ? `linear-gradient(165deg, ${roleColor}28 0%, ${style.cardColor || '#111827'} 70%)`
-                    : style.cardColor || '#111827',
-                border: `${style.borderWidth}px solid ${isActive ? accent : style.borderColor}`,
-                boxShadow: isActive ? `0 0 22px ${accent}55` : undefined,
-              }}
+              className={`mlbb-draft-pick-card relative flex-1 h-full overflow-hidden flex flex-col justify-between ${
+                isActive ? 'draft-slot-active' : ''
+              }`}
+              style={
+                {
+                  borderRadius: w.borderRadius ?? style.borderRadius,
+                  background: portrait
+                    ? style.cardColor || '#111827'
+                    : hero
+                      ? `linear-gradient(165deg, ${roleColor}28 0%, ${style.cardColor || '#111827'} 70%)`
+                      : style.cardColor || '#111827',
+                  border: `${style.borderWidth}px solid ${isActive ? accent : style.borderColor}`,
+                  '--active-glow': accent,
+                } as React.CSSProperties
+              }
             >
+              {isActive && (
+                <div
+                  className="draft-slot-sweep absolute inset-y-0 w-1/2 pointer-events-none z-20"
+                  style={{
+                    background: `linear-gradient(90deg, transparent, ${accent}45, transparent)`,
+                  }}
+                />
+              )}
               {style.pickCardBgUrl && (
                 <img
                   src={style.pickCardBgUrl}

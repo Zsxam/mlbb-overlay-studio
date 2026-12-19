@@ -326,6 +326,7 @@ export const ControlPanelPage: React.FC = () => {
                   match={state.match}
                   draft={state.draft}
                   heroMedia={heroMedia}
+                  onUpdateMatch={updateMatch}
                   onUpdateDraft={updateDraft}
                   onUploadImage={uploadImage}
                 />

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
+  ArrowUpDown,
   Ban,
   CheckCircle2,
   ChevronLeft,
@@ -11,6 +12,7 @@ import {
   RotateCcw,
   Search,
   SkipForward,
+  SlidersHorizontal,
   Trash2,
   Upload,
   Volume2,
@@ -24,6 +26,7 @@ interface DraftControlsProps {
   match: MatchData;
   draft: DraftData;
   heroMedia: HeroMediaCatalog;
+  onUpdateMatch: (patch: Partial<MatchData>) => void;
   onUpdateDraft: (patch: Partial<DraftData>) => void;
   onUploadImage: (file: File) => Promise<string>;
 }
@@ -41,6 +44,7 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
   match,
   draft,
   heroMedia,
+  onUpdateMatch,
   onUpdateDraft,
   onUploadImage,
 }) => {
@@ -48,6 +52,10 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
   const [roleFilter, setRoleFilter] = useState<'All' | HeroRole>('All');
   const [monitorAudio, setMonitorAudio] = useState(true);
   const [editMode, setEditMode] = useState(false);
+  const [showTeamSetup, setShowTeamSetup] = useState(false);
+  const [swapSource, setSwapSource] = useState<{ side: 'blue' | 'red'; index: number } | null>(
+    null,
+  );
 
   const banCount = draft.banMode === 6 ? 3 : 5;
   const sequence = useMemo(() => getDraftSequence(draft.banMode), [draft.banMode]);
@@ -70,6 +78,7 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
         ...extra,
         sequenceStep: seq.length,
         activePhase: 'ready',
+        activeSlotIndices: [],
         timerRunning: false,
       });
     } else {
@@ -79,19 +88,45 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
         sequenceStep: clamped,
         activeSide: st.side,
         activePhase: st.phase,
-        activeSlotIndex: st.slotIndex,
+        activeSlotIndex: st.slotIndices[0],
+        activeSlotIndices: st.slotIndices,
       });
     }
   };
 
   const toggleEditMode = () => {
+    setSwapSource(null);
     if (editMode) {
       setEditMode(false);
-      // Restore active highlight to official sequence step
       applyStepState(safeStep);
     } else {
       setEditMode(true);
+      onUpdateDraft({ activeSlotIndices: [draft.activeSlotIndex] });
     }
+  };
+
+  const handleHeroSwapClick = (side: 'blue' | 'red', idx: number) => {
+    if (!swapSource) {
+      setSwapSource({ side, index: idx });
+      return;
+    }
+    if (swapSource.side === side && swapSource.index === idx) {
+      setSwapSource(null);
+      return;
+    }
+    if (swapSource.side !== side) {
+      // Switch swap source to the new team
+      setSwapSource({ side, index: idx });
+      return;
+    }
+    // Swap heroId between swapSource.index and idx on the same team (keep player names & lanes!)
+    const key = side === 'blue' ? 'bluePicks' : 'redPicks';
+    const nextPicks = structuredClone(draft[key]);
+    const tempHero = nextPicks[swapSource.index].heroId;
+    nextPicks[swapSource.index].heroId = nextPicks[idx].heroId;
+    nextPicks[idx].heroId = tempHero;
+    onUpdateDraft({ [key]: nextPicks });
+    setSwapSource(null);
   };
 
   const usedStatus = useMemo(() => {
@@ -116,9 +151,24 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
   const handleAssignHero = (heroId: string) => {
     const targetSide = editMode ? draft.activeSide : currentStep?.side;
     const targetPhase = editMode ? draft.activePhase : currentStep?.phase;
-    const targetSlot = editMode ? draft.activeSlotIndex : currentStep?.slotIndex;
 
-    if (!targetSide || !targetPhase || targetPhase === 'ready' || targetSlot === undefined) return;
+    if (!targetSide || !targetPhase || targetPhase === 'ready') return;
+
+    // Determine exact slot index:
+    // In Guided Mode with simultaneous 2-pick turns (e.g. [0, 1]), use the selected slot inside the active pair
+    // (so player 2 can pick before player 1!), or fallback to first empty slot in that pair.
+    let targetSlot = draft.activeSlotIndex;
+    if (!editMode && currentStep) {
+      const picksArr = targetSide === 'blue' ? draft.bluePicks : draft.redPicks;
+      if (currentStep.phase === 'pick') {
+        if (!currentStep.slotIndices.includes(targetSlot) || picksArr[targetSlot]?.heroId) {
+          const firstEmpty = currentStep.slotIndices.find((i) => !picksArr[i]?.heroId);
+          targetSlot = firstEmpty ?? currentStep.slotIndices[0];
+        }
+      } else {
+        targetSlot = currentStep.slotIndices[0];
+      }
+    }
 
     if (monitorAudio && draft.style.enableVoiceLines) {
       playVoicePreview(heroId);
@@ -134,14 +184,41 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
       const nextBans = [...draft[key]];
       nextBans[targetSlot] = heroId;
       basePatch[key] = nextBans;
-    } else {
-      const key = targetSide === 'blue' ? 'bluePicks' : 'redPicks';
-      basePatch[key] = draft[key].map((slot, i) => (i === targetSlot ? { ...slot, heroId } : slot));
+
+      if (editMode) {
+        onUpdateDraft(basePatch);
+      } else {
+        applyStepState(safeStep + 1, {
+          ...basePatch,
+          timerSeconds: 30,
+          timerUpdatedAt: Date.now(),
+        });
+      }
+      return;
     }
 
-    if (editMode) {
+    // Pick phase
+    const key = targetSide === 'blue' ? 'bluePicks' : 'redPicks';
+    const nextPicks = draft[key].map((slot, i) => (i === targetSlot ? { ...slot, heroId } : slot));
+    basePatch[key] = nextPicks;
+
+    if (editMode || !currentStep) {
       onUpdateDraft(basePatch);
+      return;
+    }
+
+    // Check if there is still another empty slot in this simultaneous pick turn (e.g. Pick 1 & 2)
+    const remainingEmpty = currentStep.slotIndices.find((i) => !nextPicks[i]?.heroId);
+    if (remainingEmpty !== undefined) {
+      onUpdateDraft({
+        ...basePatch,
+        activeSide: currentStep.side,
+        activePhase: 'pick',
+        activeSlotIndex: remainingEmpty,
+        activeSlotIndices: currentStep.slotIndices,
+      });
     } else {
+      // Both slots (or single slot) filled -> advance to next official MLBB turn!
       applyStepState(safeStep + 1, {
         ...basePatch,
         timerSeconds: 30,
@@ -152,23 +229,10 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
 
   const handleSkipTurn = () => {
     if (!currentStep) return;
-    // Leave current slot empty and advance to next step
-    const extra: Partial<DraftData> = {
+    applyStepState(safeStep + 1, {
       timerSeconds: 30,
       timerUpdatedAt: Date.now(),
-    };
-    if (currentStep.phase === 'ban') {
-      const key = currentStep.side === 'blue' ? 'blueBans' : 'redBans';
-      const nextBans = [...draft[key]];
-      nextBans[currentStep.slotIndex] = '';
-      extra[key] = nextBans;
-    } else {
-      const key = currentStep.side === 'blue' ? 'bluePicks' : 'redPicks';
-      extra[key] = draft[key].map((slot, i) =>
-        i === currentStep.slotIndex ? { ...slot, heroId: '' } : slot,
-      );
-    }
-    applyStepState(safeStep + 1, extra);
+    });
   };
 
   const handleClearSlot = (side: 'blue' | 'red', phase: 'ban' | 'pick', idx: number) => {
@@ -217,6 +281,7 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
     ].filter(Boolean);
     const mergedGlobal = Array.from(new Set([...draft.globalBans, ...picked]));
     setEditMode(false);
+    setSwapSource(null);
     applyStepState(0, {
       globalBans: mergedGlobal,
       blueBans: ['', '', '', '', ''],
@@ -231,6 +296,7 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
 
   const handleClearDraft = () => {
     setEditMode(false);
+    setSwapSource(null);
     applyStepState(0, {
       blueBans: ['', '', '', '', ''],
       redBans: ['', '', '', '', ''],
@@ -269,7 +335,11 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
             {team.shortName} ({isBlue ? 'Blue Side' : 'Red Side'})
           </span>
           <span className="text-[11px] font-semibold text-[var(--text-muted)]">
-            {editMode ? 'Edit Mode: klik slot mana saja' : 'Urutan otomatis aktif'}
+            {swapSource?.side === side
+              ? 'Pilih slot tujuan untuk Swap Hero...'
+              : editMode
+                ? 'Edit Mode: klik slot mana saja'
+                : 'Klik slot aktif saat double-pick'}
           </span>
         </div>
 
@@ -290,7 +360,12 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
                   key={idx}
                   onClick={() => {
                     if (!editMode) return;
-                    onUpdateDraft({ activeSide: side, activePhase: 'ban', activeSlotIndex: idx });
+                    onUpdateDraft({
+                      activeSide: side,
+                      activePhase: 'ban',
+                      activeSlotIndex: idx,
+                      activeSlotIndices: [idx],
+                    });
                   }}
                   className={`relative px-2 py-2 rounded-lg border text-center transition ${
                     editMode ? 'cursor-pointer' : 'cursor-default'
@@ -328,24 +403,38 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
           </span>
           {picks.map((slot, idx) => {
             const hero = slot.heroId ? getHeroById(slot.heroId) : undefined;
-            const selected =
+            const inActivePair =
+              !editMode &&
+              currentStep?.phase === 'pick' &&
+              currentStep.side === side &&
+              currentStep.slotIndices.includes(idx);
+            const isPrimaryFocus =
               draft.activePhase === 'pick' &&
               draft.activeSide === side &&
               draft.activeSlotIndex === idx;
+            const canSelectSlot = editMode || inActivePair;
+            const isSwapOrigin = swapSource?.side === side && swapSource.index === idx;
 
             return (
               <div
                 key={idx}
                 onClick={() => {
-                  if (!editMode) return;
-                  onUpdateDraft({ activeSide: side, activePhase: 'pick', activeSlotIndex: idx });
+                  if (!canSelectSlot) return;
+                  onUpdateDraft({
+                    activeSide: side,
+                    activePhase: 'pick',
+                    activeSlotIndex: idx,
+                    activeSlotIndices: editMode ? [idx] : currentStep?.slotIndices ?? [idx],
+                  });
                 }}
                 className={`rounded-lg border px-2.5 py-2 flex items-center gap-2 transition ${
-                  editMode ? 'cursor-pointer' : 'cursor-default'
+                  canSelectSlot ? 'cursor-pointer' : 'cursor-default'
                 } ${
-                  selected
+                  isPrimaryFocus
                     ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)]'
-                    : 'bg-[var(--bg-base)] border-[var(--border-subtle)]'
+                    : inActivePair
+                      ? 'bg-[var(--bg-surface)] border-[var(--accent-primary)]/45 border-dashed'
+                      : 'bg-[var(--bg-base)] border-[var(--border-subtle)]'
                 }`}
               >
                 <span className="text-[11px] font-mono-data font-bold text-[var(--text-muted)] w-5">
@@ -369,7 +458,7 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
 
                 <div className="flex-1 min-w-0">
                   <div className="text-xs font-bold text-[var(--text-primary)] truncate">
-                    {hero ? hero.name : '—'}
+                    {hero ? hero.name : inActivePair ? 'Picking...' : '—'}
                   </div>
                 </div>
 
@@ -382,66 +471,56 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
                   className="studio-focus w-24 sm:w-28 px-2 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)]"
                 />
 
-                {slot.heroId && (
-                  <>
-                    {heroMedia.voicelines[slot.heroId] && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          playVoicePreview(slot.heroId);
-                          onUpdateDraft({
-                            lastPickedHeroId: slot.heroId,
-                            lastPickedAt: Date.now(),
-                          });
-                        }}
-                        title={`Play ${hero?.name ?? slot.heroId} voiceline`}
-                        className="p-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] text-[var(--text-muted)] hover:text-[var(--accent-primary)] cursor-pointer"
-                      >
-                        <Volume2 size={12} />
-                      </button>
-                    )}
-                    <label
-                      onClick={(e) => e.stopPropagation()}
-                      title={`Upload custom portrait for ${hero?.name ?? slot.heroId}`}
-                      className="p-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                    >
-                      <Upload size={12} />
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          const url = await onUploadImage(file);
-                          onUpdateDraft({
-                            style: {
-                              ...draft.style,
-                              customHeroImages: {
-                                ...draft.style.customHeroImages,
-                                [slot.heroId]: url,
-                              },
-                            },
-                          });
-                          e.target.value = '';
-                        }}
-                      />
-                    </label>
-                    {editMode && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleClearSlot(side, 'pick', idx);
-                        }}
-                        className="p-1 text-[var(--text-muted)] hover:text-[#DC2626] cursor-pointer"
-                        title="Clear pick"
-                      >
-                        <X size={13} />
-                      </button>
-                    )}
-                  </>
+                {/* 2-Click Hero Swap Button (always available!) */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleHeroSwapClick(side, idx);
+                  }}
+                  title="Swap hero dengan player lain di tim ini"
+                  className={`studio-focus inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold border transition cursor-pointer ${
+                    isSwapOrigin
+                      ? 'bg-[var(--accent-primary)] text-white border-[var(--accent-primary)]'
+                      : swapSource?.side === side
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border-[var(--accent-primary)]/40'
+                        : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                  }`}
+                >
+                  <ArrowUpDown size={11} />
+                  {isSwapOrigin ? 'Batal' : swapSource?.side === side ? 'Tukar' : 'Swap'}
+                </button>
+
+                {slot.heroId && heroMedia.voicelines[slot.heroId] && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      playVoicePreview(slot.heroId);
+                      onUpdateDraft({
+                        lastPickedHeroId: slot.heroId,
+                        lastPickedAt: Date.now(),
+                      });
+                    }}
+                    title={`Play ${hero?.name ?? slot.heroId} voiceline`}
+                    className="p-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] text-[var(--text-muted)] hover:text-[var(--accent-primary)] cursor-pointer"
+                  >
+                    <Volume2 size={12} />
+                  </button>
+                )}
+
+                {editMode && slot.heroId && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleClearSlot(side, 'pick', idx);
+                    }}
+                    className="p-1 text-[var(--text-muted)] hover:text-[#DC2626] cursor-pointer"
+                    title="Clear pick"
+                  >
+                    <X size={13} />
+                  </button>
                 )}
               </div>
             );
@@ -475,7 +554,7 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
                 currentStep.side === 'blue' ? 'bg-[#2563EB]' : 'bg-[#DC2626]'
               }`}
             >
-              Step {safeStep + 1}/{sequence.length}
+              Turn {safeStep + 1}/{sequence.length}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--status-live)] text-white text-xs font-bold">
@@ -490,8 +569,14 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
                 ? 'Mode Koreksi Bebas — klik slot Ban/Pick mana saja untuk ubah atau hapus hero'
                 : currentStep
                   ? currentStep.label
-                  : 'Semua slot Ban & Pick selesai — siap masuk Post-Draft!'}
+                  : 'Semua slot Ban & Pick selesai — bisa Swap Hero atau lanjut Post-Draft!'}
             </div>
+            {!editMode && currentStep && currentStep.slotIndices.length > 1 && (
+              <div className="text-[11px] text-[var(--text-muted)]">
+                Double-pick: kamu bisa klik P{currentStep.slotIndices[0] + 1} atau P
+                {currentStep.slotIndices[1] + 1} dulu sesuai urutan player yang nge-lock!
+              </div>
+            )}
           </div>
         </div>
 
@@ -511,7 +596,7 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
                 type="button"
                 onClick={handleSkipTurn}
                 disabled={!currentStep}
-                title="Skip giliran ini (kosongkan slot jika tim tidak ban/pick)"
+                title="Skip giliran ini jika tim tidak ban/pick"
                 className="studio-focus inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] disabled:opacity-40 border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
               >
                 <SkipForward size={13} />
@@ -586,6 +671,18 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
+            onClick={() => setShowTeamSetup((v) => !v)}
+            className={`studio-focus inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+              showTeamSetup
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border-[var(--accent-primary)]/30'
+                : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border-[var(--border-subtle)]'
+            }`}
+          >
+            <SlidersHorizontal size={13} />
+            Tim & Turnamen
+          </button>
+          <button
+            type="button"
             onClick={() => setMonitorAudio((v) => !v)}
             title="Play hero voiceline locally in Control Panel when picking/banning"
             className={`studio-focus inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
@@ -603,7 +700,7 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
             className="studio-focus inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
           >
             <ArrowLeftRight size={13} />
-            Swap
+            Swap Sides
           </button>
           <button
             type="button"
@@ -612,7 +709,7 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
             className="studio-focus inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] hover:bg-[var(--accent-soft)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)] cursor-pointer"
           >
             <Lock size={13} />
-            Next Game (Global Ban)
+            Next Game (GB)
           </button>
           <button
             type="button"
@@ -624,6 +721,78 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
           </button>
         </div>
       </section>
+
+      {/* Collapsible Quick Team & Tournament Info (Synced with Scoreboard & Post-Draft) */}
+      {showTeamSetup && (
+        <section className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-[10px] font-semibold uppercase text-[var(--text-muted)] mb-1">
+              Tournament Title (Global)
+            </label>
+            <input
+              type="text"
+              value={match.tournamentTitle}
+              onChange={(e) => onUpdateMatch({ tournamentTitle: e.target.value })}
+              className="studio-focus w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] text-xs font-semibold"
+            />
+          </div>
+          {(['blueTeam', 'redTeam'] as const).map((side) => {
+            const team = match[side];
+            return (
+              <div key={side} className="flex items-end gap-1.5">
+                <div className="flex-1">
+                  <label className="block text-[10px] font-semibold uppercase text-[var(--text-muted)] mb-1">
+                    {side === 'blueTeam' ? 'Blue Team' : 'Red Team'}
+                  </label>
+                  <input
+                    type="text"
+                    value={team.shortName}
+                    onChange={(e) =>
+                      onUpdateMatch({ [side]: { ...team, shortName: e.target.value } })
+                    }
+                    className="studio-focus w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] text-xs font-bold"
+                  />
+                </div>
+                <div className="w-14">
+                  <label className="block text-[10px] font-semibold uppercase text-[var(--text-muted)] mb-1">
+                    Skor
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={7}
+                    value={team.seriesScore}
+                    onChange={(e) =>
+                      onUpdateMatch({
+                        [side]: { ...team, seriesScore: Math.max(0, Number(e.target.value)) },
+                      })
+                    }
+                    className="studio-focus w-full px-2 py-1.5 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] text-xs font-mono-data font-bold text-center"
+                  />
+                </div>
+                <label
+                  title="Upload Team Logo"
+                  className="studio-focus px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] cursor-pointer flex items-center justify-center"
+                >
+                  <Upload size={14} />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const url = await onUploadImage(f);
+                      onUpdateMatch({ [side]: { ...team, logoUrl: url } });
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       {/* Global Ban Chips Bar */}
       {draft.globalBans.length > 0 && (

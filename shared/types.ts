@@ -157,6 +157,7 @@ export interface DraftData {
   activeSide: 'blue' | 'red';
   activePhase: 'ban' | 'pick' | 'ready';
   activeSlotIndex: number;
+  activeSlotIndices?: number[];
   timerSeconds: number;
   timerRunning: boolean;
   timerUpdatedAt: number;

@@ -90,3 +90,32 @@
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
+
+@keyframes draftActivePulse {
+  0%,
+  100% {
+    filter: brightness(1);
+    box-shadow: 0 0 0 2px var(--active-glow, rgba(56, 189, 248, 0.9)), 0 0 18px var(--active-glow, rgba(56, 189, 248, 0.55));
+  }
+  50% {
+    filter: brightness(1.16);
+    box-shadow: 0 0 0 3px var(--active-glow, rgba(56, 189, 248, 1)), 0 0 30px var(--active-glow, rgba(56, 189, 248, 0.85));
+  }
+}
+
+@keyframes draftSweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.draft-slot-active {
+  animation: draftActivePulse 1.4s ease-in-out infinite;
+}
+
+.draft-slot-sweep {
+  animation: draftSweep 1.9s ease-in-out infinite;
+}
