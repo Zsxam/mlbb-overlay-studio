@@ -250,6 +250,13 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
                 boxShadow: isActive ? `0 0 14px ${accent}66` : undefined,
               }}
             >
+              {style.banCardBgUrl && (
+                <img
+                  src={style.banCardBgUrl}
+                  alt="Ban Card Backdrop"
+                  className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+                />
+              )}
               {portrait && (
                 <img
                   src={portrait}
@@ -319,8 +326,15 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
                   boxShadow: isActive ? `0 0 18px ${accent}55` : undefined,
                 }}
               >
+                {style.pickCardBgUrl && (
+                  <img
+                    src={style.pickCardBgUrl}
+                    alt="Pick Card Backdrop"
+                    className="absolute inset-0 w-full h-full object-cover opacity-55 pointer-events-none select-none"
+                  />
+                )}
                 <div
-                  className="w-20 h-[78%] rounded-md overflow-hidden shrink-0 relative flex items-center justify-center"
+                  className="relative z-10 w-20 h-[78%] rounded-md overflow-hidden shrink-0 flex items-center justify-center"
                   style={{
                     backgroundColor: `${roleColor}22`,
                     border: `2px solid ${isActive ? accent : roleColor}`,
@@ -383,6 +397,13 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
                 boxShadow: isActive ? `0 0 22px ${accent}55` : undefined,
               }}
             >
+              {style.pickCardBgUrl && (
+                <img
+                  src={style.pickCardBgUrl}
+                  alt="Pick Card Backdrop"
+                  className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+                />
+              )}
               {portrait && (
                 <img
                   src={portrait}
@@ -479,8 +500,15 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
 
     if (isWideBar) {
       return (
-        <div className="w-full h-full px-5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="relative w-full h-full px-5 flex items-center justify-between gap-4 overflow-hidden">
+          {style.centerHubBgUrl && (
+            <img
+              src={style.centerHubBgUrl}
+              alt="Center Hub Background"
+              className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+            />
+          )}
+          <div className="relative z-10 flex items-center gap-2.5 min-w-0">
             {style.centerLogoUrl && (
               <img
                 src={style.centerLogoUrl}
@@ -514,20 +542,27 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
     }
 
     return (
-      <div className="w-full h-full p-4 flex flex-col items-center justify-center text-center gap-2">
+      <div className="relative w-full h-full p-4 flex flex-col items-center justify-center text-center gap-2 overflow-hidden">
+        {style.centerHubBgUrl && (
+          <img
+            src={style.centerHubBgUrl}
+            alt="Center Hub Background"
+            className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+          />
+        )}
         {style.centerLogoUrl ? (
           <img
             src={style.centerLogoUrl}
             alt="Tournament Logo"
-            className="max-h-[42%] max-w-[72%] object-contain pointer-events-none"
+            className="relative z-10 max-h-[42%] max-w-[72%] object-contain pointer-events-none"
           />
         ) : (
-          <div className="text-xs font-bold uppercase tracking-[0.2em] text-slate-300/85 px-2">
+          <div className="relative z-10 text-xs font-bold uppercase tracking-[0.2em] text-slate-300/85 px-2">
             {match.tournamentTitle}
           </div>
         )}
         <div
-          className="font-black tabular-nums leading-none mt-1"
+          className="relative z-10 font-black tabular-nums leading-none mt-1"
           style={{
             fontSize: w.fontSize,
             color:
@@ -541,13 +576,13 @@ export const DraftRenderer: React.FC<DraftRendererProps> = ({
           {String(countdown).padStart(2, '0')}
         </div>
         <div
-          className="text-xl font-black uppercase tracking-[0.16em] px-3 py-1 rounded"
+          className="relative z-10 text-xl font-black uppercase tracking-[0.16em] px-3 py-1 rounded"
           style={{ color: style.textColor || '#ffffff' }}
         >
           {phaseLabel}
         </div>
         {draft.globalBans.length > 0 && (
-          <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/35">
+          <span className="relative z-10 text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/35">
             Global Bans: {draft.globalBans.length}
           </span>
         )}

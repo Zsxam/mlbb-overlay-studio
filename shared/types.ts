@@ -132,6 +132,9 @@ export interface DraftStyleConfig {
   enableVoiceLines: boolean;
   voiceVolume: number;
   centerLogoUrl: string;
+  centerHubBgUrl: string;
+  pickCardBgUrl: string;
+  banCardBgUrl: string;
   draftFrameUrl: string;
   draftFrameOpacity: number;
   draftFrameFit: 'cover' | 'contain' | 'fill';
@@ -145,6 +148,7 @@ export interface DraftStyleConfig {
 
 export interface DraftData {
   banMode: 6 | 10;
+  sequenceStep: number;
   activeSide: 'blue' | 'red';
   activePhase: 'ban' | 'pick' | 'ready';
   activeSlotIndex: number;

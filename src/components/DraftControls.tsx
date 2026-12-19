@@ -3,16 +3,20 @@ import {
   ArrowLeftRight,
   Ban,
   CheckCircle2,
+  ChevronLeft,
   Lock,
   Pause,
+  Pencil,
   Play,
   RotateCcw,
   Search,
+  SkipForward,
   Trash2,
   Upload,
   Volume2,
   X,
 } from 'lucide-react';
+import { getDraftSequence } from '@shared/draftSequence';
 import { getHeroById, HERO_CATALOG, ROLE_COLORS, type HeroRole } from '@shared/heroes';
 import type { DraftData, DraftPickSlot, HeroMediaCatalog, LaneRole, MatchData } from '@shared/types';
 
@@ -43,6 +47,12 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'All' | HeroRole>('All');
   const [monitorAudio, setMonitorAudio] = useState(true);
+  const [editMode, setEditMode] = useState(false);
+
+  const banCount = draft.banMode === 6 ? 3 : 5;
+  const sequence = useMemo(() => getDraftSequence(draft.banMode), [draft.banMode]);
+  const safeStep = Math.max(0, Math.min(sequence.length, draft.sequenceStep ?? 0));
+  const currentStep = safeStep < sequence.length ? sequence[safeStep] : null;
 
   const playVoicePreview = (heroId: string) => {
     const url = heroMedia.voicelines[heroId];
@@ -52,7 +62,37 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
     void audio.play().catch(() => {});
   };
 
-  const banCount = draft.banMode === 6 ? 3 : 5;
+  const applyStepState = (stepIndex: number, extra: Partial<DraftData> = {}) => {
+    const seq = getDraftSequence(extra.banMode ?? draft.banMode);
+    const clamped = Math.max(0, Math.min(seq.length, stepIndex));
+    if (clamped >= seq.length) {
+      onUpdateDraft({
+        ...extra,
+        sequenceStep: seq.length,
+        activePhase: 'ready',
+        timerRunning: false,
+      });
+    } else {
+      const st = seq[clamped];
+      onUpdateDraft({
+        ...extra,
+        sequenceStep: clamped,
+        activeSide: st.side,
+        activePhase: st.phase,
+        activeSlotIndex: st.slotIndex,
+      });
+    }
+  };
+
+  const toggleEditMode = () => {
+    if (editMode) {
+      setEditMode(false);
+      // Restore active highlight to official sequence step
+      applyStepState(safeStep);
+    } else {
+      setEditMode(true);
+    }
+  };
 
   const usedStatus = useMemo(() => {
     const map = new Map<string, 'picked' | 'banned' | 'global'>();
@@ -74,36 +114,61 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
   }, [roleFilter, search]);
 
   const handleAssignHero = (heroId: string) => {
-    if (draft.activePhase === 'ready') return;
+    const targetSide = editMode ? draft.activeSide : currentStep?.side;
+    const targetPhase = editMode ? draft.activePhase : currentStep?.phase;
+    const targetSlot = editMode ? draft.activeSlotIndex : currentStep?.slotIndex;
+
+    if (!targetSide || !targetPhase || targetPhase === 'ready' || targetSlot === undefined) return;
 
     if (monitorAudio && draft.style.enableVoiceLines) {
       playVoicePreview(heroId);
     }
 
-    if (draft.activePhase === 'ban') {
-      const key = draft.activeSide === 'blue' ? 'blueBans' : 'redBans';
+    const basePatch: Partial<DraftData> = {
+      lastPickedHeroId: heroId,
+      lastPickedAt: Date.now(),
+    };
+
+    if (targetPhase === 'ban') {
+      const key = targetSide === 'blue' ? 'blueBans' : 'redBans';
       const nextBans = [...draft[key]];
-      nextBans[draft.activeSlotIndex] = heroId;
-      const nextEmpty = nextBans.slice(0, banCount).findIndex((id, i) => i > draft.activeSlotIndex && !id);
-      onUpdateDraft({
-        [key]: nextBans,
-        activeSlotIndex: nextEmpty !== -1 ? nextEmpty : draft.activeSlotIndex,
-        lastPickedHeroId: heroId,
-        lastPickedAt: Date.now(),
-      });
+      nextBans[targetSlot] = heroId;
+      basePatch[key] = nextBans;
     } else {
-      const key = draft.activeSide === 'blue' ? 'bluePicks' : 'redPicks';
-      const nextPicks = draft[key].map((slot, i) =>
-        i === draft.activeSlotIndex ? { ...slot, heroId } : slot,
-      );
-      const nextEmpty = nextPicks.findIndex((s, i) => i > draft.activeSlotIndex && !s.heroId);
-      onUpdateDraft({
-        [key]: nextPicks,
-        activeSlotIndex: nextEmpty !== -1 ? nextEmpty : draft.activeSlotIndex,
-        lastPickedHeroId: heroId,
-        lastPickedAt: Date.now(),
+      const key = targetSide === 'blue' ? 'bluePicks' : 'redPicks';
+      basePatch[key] = draft[key].map((slot, i) => (i === targetSlot ? { ...slot, heroId } : slot));
+    }
+
+    if (editMode) {
+      onUpdateDraft(basePatch);
+    } else {
+      applyStepState(safeStep + 1, {
+        ...basePatch,
+        timerSeconds: 30,
+        timerUpdatedAt: Date.now(),
       });
     }
+  };
+
+  const handleSkipTurn = () => {
+    if (!currentStep) return;
+    // Leave current slot empty and advance to next step
+    const extra: Partial<DraftData> = {
+      timerSeconds: 30,
+      timerUpdatedAt: Date.now(),
+    };
+    if (currentStep.phase === 'ban') {
+      const key = currentStep.side === 'blue' ? 'blueBans' : 'redBans';
+      const nextBans = [...draft[key]];
+      nextBans[currentStep.slotIndex] = '';
+      extra[key] = nextBans;
+    } else {
+      const key = currentStep.side === 'blue' ? 'bluePicks' : 'redPicks';
+      extra[key] = draft[key].map((slot, i) =>
+        i === currentStep.slotIndex ? { ...slot, heroId: '' } : slot,
+      );
+    }
+    applyStepState(safeStep + 1, extra);
   };
 
   const handleClearSlot = (side: 'blue' | 'red', phase: 'ban' | 'pick', idx: number) => {
@@ -151,15 +216,13 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
       ...draft.redPicks.map((p) => p.heroId),
     ].filter(Boolean);
     const mergedGlobal = Array.from(new Set([...draft.globalBans, ...picked]));
-    onUpdateDraft({
+    setEditMode(false);
+    applyStepState(0, {
       globalBans: mergedGlobal,
       blueBans: ['', '', '', '', ''],
       redBans: ['', '', '', '', ''],
       bluePicks: draft.bluePicks.map((p) => ({ ...p, heroId: '' })),
       redPicks: draft.redPicks.map((p) => ({ ...p, heroId: '' })),
-      activeSide: 'blue',
-      activePhase: 'ban',
-      activeSlotIndex: 0,
       timerSeconds: 30,
       timerRunning: false,
       timerUpdatedAt: Date.now(),
@@ -167,14 +230,15 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
   };
 
   const handleClearDraft = () => {
-    onUpdateDraft({
+    setEditMode(false);
+    applyStepState(0, {
       blueBans: ['', '', '', '', ''],
       redBans: ['', '', '', '', ''],
       bluePicks: draft.bluePicks.map((p) => ({ ...p, heroId: '' })),
       redPicks: draft.redPicks.map((p) => ({ ...p, heroId: '' })),
-      activeSide: 'blue',
-      activePhase: 'ban',
-      activeSlotIndex: 0,
+      timerSeconds: 30,
+      timerRunning: false,
+      timerUpdatedAt: Date.now(),
     });
   };
 
@@ -205,7 +269,7 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
             {team.shortName} ({isBlue ? 'Blue Side' : 'Red Side'})
           </span>
           <span className="text-[11px] font-semibold text-[var(--text-muted)]">
-            Klik slot → pilih hero di bawah
+            {editMode ? 'Edit Mode: klik slot mana saja' : 'Urutan otomatis aktif'}
           </span>
         </div>
 
@@ -224,18 +288,21 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
               return (
                 <div
                   key={idx}
-                  onClick={() =>
-                    onUpdateDraft({ activeSide: side, activePhase: 'ban', activeSlotIndex: idx })
-                  }
-                  className={`relative px-2 py-2 rounded-lg border text-center cursor-pointer transition ${
+                  onClick={() => {
+                    if (!editMode) return;
+                    onUpdateDraft({ activeSide: side, activePhase: 'ban', activeSlotIndex: idx });
+                  }}
+                  className={`relative px-2 py-2 rounded-lg border text-center transition ${
+                    editMode ? 'cursor-pointer' : 'cursor-default'
+                  } ${
                     selected
                       ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)] text-[var(--accent-primary)]'
-                      : 'bg-[var(--bg-base)] border-[var(--border-subtle)] hover:border-[var(--border-strong)] text-[var(--text-primary)]'
+                      : 'bg-[var(--bg-base)] border-[var(--border-subtle)] text-[var(--text-primary)]'
                   }`}
                 >
                   <div className="text-[10px] font-semibold text-[var(--text-muted)]">B{idx + 1}</div>
-                  <div className="text-xs font-bold truncate mt-0.5">{hero ? hero.name : 'Empty'}</div>
-                  {heroId && (
+                  <div className="text-xs font-bold truncate mt-0.5">{hero ? hero.name : '—'}</div>
+                  {editMode && heroId && (
                     <button
                       type="button"
                       onClick={(e) => {
@@ -269,13 +336,16 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
             return (
               <div
                 key={idx}
-                onClick={() =>
-                  onUpdateDraft({ activeSide: side, activePhase: 'pick', activeSlotIndex: idx })
-                }
-                className={`rounded-lg border px-2.5 py-2 flex items-center gap-2 cursor-pointer transition ${
+                onClick={() => {
+                  if (!editMode) return;
+                  onUpdateDraft({ activeSide: side, activePhase: 'pick', activeSlotIndex: idx });
+                }}
+                className={`rounded-lg border px-2.5 py-2 flex items-center gap-2 transition ${
+                  editMode ? 'cursor-pointer' : 'cursor-default'
+                } ${
                   selected
                     ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)]'
-                    : 'bg-[var(--bg-base)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                    : 'bg-[var(--bg-base)] border-[var(--border-subtle)]'
                 }`}
               >
                 <span className="text-[11px] font-mono-data font-bold text-[var(--text-muted)] w-5">
@@ -299,7 +369,7 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
 
                 <div className="flex-1 min-w-0">
                   <div className="text-xs font-bold text-[var(--text-primary)] truncate">
-                    {hero ? hero.name : 'Select Hero...'}
+                    {hero ? hero.name : '—'}
                   </div>
                 </div>
 
@@ -358,17 +428,19 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
                         }}
                       />
                     </label>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleClearSlot(side, 'pick', idx);
-                      }}
-                      className="p-1 text-[var(--text-muted)] hover:text-[#DC2626] cursor-pointer"
-                      title="Clear pick"
-                    >
-                      <X size={13} />
-                    </button>
+                    {editMode && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleClearSlot(side, 'pick', idx);
+                        }}
+                        className="p-1 text-[var(--text-muted)] hover:text-[#DC2626] cursor-pointer"
+                        title="Clear pick"
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
                   </>
                 )}
               </div>
@@ -381,16 +453,100 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* Guided Sequence Turn Banner */}
+      <section
+        className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${
+          editMode
+            ? 'bg-[#FEF3C7] border-[#F59E0B]/45'
+            : currentStep
+              ? 'bg-[var(--bg-surface)] border-[var(--border-subtle)]'
+              : 'bg-[var(--status-live-bg)] border-[var(--status-live)]/30'
+        }`}
+      >
+        <div className="flex items-center gap-3">
+          {editMode ? (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#B45309] text-white text-xs font-bold">
+              <Pencil size={12} />
+              FREE EDIT MODE
+            </span>
+          ) : currentStep ? (
+            <span
+              className={`px-2.5 py-1 rounded-md text-xs font-extrabold uppercase tracking-wider text-white ${
+                currentStep.side === 'blue' ? 'bg-[#2563EB]' : 'bg-[#DC2626]'
+              }`}
+            >
+              Step {safeStep + 1}/{sequence.length}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--status-live)] text-white text-xs font-bold">
+              <CheckCircle2 size={13} />
+              DRAFT SELESAI
+            </span>
+          )}
+
+          <div>
+            <div className="text-sm font-bold text-[var(--text-primary)]">
+              {editMode
+                ? 'Mode Koreksi Bebas — klik slot Ban/Pick mana saja untuk ubah atau hapus hero'
+                : currentStep
+                  ? currentStep.label
+                  : 'Semua slot Ban & Pick selesai — siap masuk Post-Draft!'}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {!editMode && (
+            <>
+              <button
+                type="button"
+                onClick={() => applyStepState(safeStep - 1)}
+                disabled={safeStep <= 0}
+                className="studio-focus inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] disabled:opacity-40 text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
+              >
+                <ChevronLeft size={14} />
+                Prev
+              </button>
+              <button
+                type="button"
+                onClick={handleSkipTurn}
+                disabled={!currentStep}
+                title="Skip giliran ini (kosongkan slot jika tim tidak ban/pick)"
+                className="studio-focus inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] disabled:opacity-40 border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
+              >
+                <SkipForward size={13} />
+                Skip Turn
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleEditMode}
+            className={`studio-focus inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+              editMode
+                ? 'bg-[#141518] text-white'
+                : 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-primary)]/30 hover:bg-[var(--accent-primary)] hover:text-white'
+            }`}
+          >
+            <Pencil size={13} />
+            {editMode ? 'Selesai Edit' : 'Mode Edit'}
+          </button>
+        </div>
+      </section>
+
       {/* Top Draft Console */}
       <section className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {/* 6-Ban / 10-Ban Toggle */}
           <div className="inline-flex p-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
             {([6, 10] as const).map((m) => (
               <button
                 key={m}
                 type="button"
-                onClick={() => onUpdateDraft({ banMode: m })}
+                onClick={() => {
+                  setEditMode(false);
+                  applyStepState(0, { banMode: m });
+                }}
                 className={`studio-focus px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
                   draft.banMode === m
                     ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
@@ -402,7 +558,6 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
             ))}
           </div>
 
-          {/* Countdown Timer Controls */}
           <button
             type="button"
             onClick={handleToggleTimer}
@@ -426,24 +581,6 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
               {sec}s
             </button>
           ))}
-
-          <button
-            type="button"
-            onClick={() =>
-              onUpdateDraft({
-                activePhase: draft.activePhase === 'ready' ? 'pick' : 'ready',
-                timerRunning: false,
-              })
-            }
-            className={`studio-focus inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
-              draft.activePhase === 'ready'
-                ? 'bg-[var(--status-live-bg)] text-[var(--status-live)] border-[var(--status-live)]/30'
-                : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:bg-[var(--bg-elevated)]'
-            }`}
-          >
-            <CheckCircle2 size={13} />
-            {draft.activePhase === 'ready' ? 'Draft Complete' : 'Mark Complete'}
-          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -483,7 +620,7 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
             className="studio-focus inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] hover:bg-[#FEE2E2] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[#DC2626] cursor-pointer"
           >
             <RotateCcw size={13} />
-            Clear
+            Reset Draft
           </button>
         </div>
       </section>

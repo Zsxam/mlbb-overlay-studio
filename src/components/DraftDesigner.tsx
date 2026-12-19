@@ -917,6 +917,57 @@ export const DraftDesigner: React.FC<DraftDesignerProps> = ({
                 Post-Draft Bans
               </label>
             </div>
+
+            {/* Custom Card Asset Uploads (Pick Card, Ban Card, Center Hub BG) */}
+            <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-2">
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Custom Card Assets (PNG/WebP/JPG)
+              </span>
+              {(
+                [
+                  { key: 'pickCardBgUrl', label: 'Pick Card BG' },
+                  { key: 'banCardBgUrl', label: 'Ban Card BG' },
+                  { key: 'centerHubBgUrl', label: 'Center Hub BG' },
+                ] as const
+              ).map(({ key, label }) => {
+                const url = style[key];
+                return (
+                  <div key={key} className="flex items-center gap-1.5">
+                    <label className="studio-focus flex-1 inline-flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer">
+                      <span className="inline-flex items-center gap-1.5 truncate">
+                        <ImageIcon size={13} className="shrink-0 text-[var(--accent-primary)]" />
+                        {url ? `${label} (Terpasang)` : `Upload ${label}`}
+                      </span>
+                      <span className="text-[10px] text-[var(--text-muted)]">
+                        {url ? 'Ganti' : 'Pilih'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          const uploaded = await onUploadImage(f);
+                          updateStyle({ [key]: uploaded } as Partial<DraftStyleConfig>);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    {url && (
+                      <button
+                        type="button"
+                        onClick={() => updateStyle({ [key]: '' } as Partial<DraftStyleConfig>)}
+                        title={`Hapus ${label}`}
+                        className="studio-focus p-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[#FEE2E2] text-[var(--text-muted)] hover:text-[#DC2626] cursor-pointer"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </section>
 
           {/* Layers List (Draft Mode) */}
