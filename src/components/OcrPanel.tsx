@@ -9,9 +9,8 @@ import {
   Play,
   RotateCcw,
   ScanLine,
+  ShieldCheck,
   Upload,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from '@shared/presets';
 import type { MatchData } from '@shared/types';
@@ -43,6 +42,8 @@ export interface OcrRegion {
   color: string;
 }
 
+type ViewMode = 'center-hud' | 'top-hud' | 'full';
+
 interface OcrPanelProps {
   match: MatchData;
   onUpdateMatch: (patch: Partial<MatchData>) => void;
@@ -63,6 +64,12 @@ const DEFAULT_REGIONS: OcrRegion[] = [
   { id: 'turtle2', label: 'turtle2', displayName: 'Red Turtle', x: 1290, y: 12, w: 34, h: 36, enabled: false, invertText: true, lastValue: '', color: '#2dd4bf' },
   { id: 'lord2', label: 'lord2', displayName: 'Red Lord', x: 1329, y: 12, w: 40, h: 36, enabled: true, invertText: true, lastValue: '', color: '#c084fc' },
 ];
+
+function getViewport(mode: ViewMode): { vx: number; vy: number; vw: number; vh: number } {
+  if (mode === 'center-hud') return { vx: 480, vy: 0, vw: 960, vh: 240 };
+  if (mode === 'top-hud') return { vx: 0, vy: 0, vw: CANVAS_WIDTH, vh: 260 };
+  return { vx: 0, vy: 0, vw: CANVAS_WIDTH, vh: CANVAS_HEIGHT };
+}
 
 function loadSavedRegions(): OcrRegion[] {
   try {
@@ -85,7 +92,7 @@ function parseIntClamped(raw: string, min: number, max: number): number | null {
   return n;
 }
 
-function parseGoldString(raw: string): string | null {
+function parseGoldRaw(raw: string): number | null {
   const cleaned = raw.trim().toLowerCase().replace(/,/g, '.').replace(/[^0-9.k]/g, '');
   if (!cleaned) return null;
   const hasK = cleaned.endsWith('k');
@@ -93,6 +100,10 @@ function parseGoldString(raw: string): string | null {
   if (!Number.isFinite(num) || num < 0) return null;
   const rawVal = hasK ? num * 1000 : num;
   if (rawVal > 999900) return null;
+  return Math.round(rawVal);
+}
+
+function formatGoldRaw(rawVal: number): string {
   if (rawVal < 1000) return String(Math.round(rawVal));
   const k = Math.round((rawVal / 1000) * 10) / 10;
   return Number.isInteger(k) ? `${k}k` : `${k.toFixed(1)}k`;
@@ -108,10 +119,76 @@ function parseTimerSeconds(raw: string): number | null {
   return mins * 60 + secs;
 }
 
+/** Otsu's method for automatic optimal threshold per region */
+function computeOtsuThreshold(gray: Uint8Array): number {
+  const hist = new Int32Array(256);
+  for (let i = 0; i < gray.length; i++) hist[gray[i]]++;
+  const total = gray.length;
+  let sum = 0;
+  for (let i = 0; i < 256; i++) sum += i * hist[i];
+
+  let sumB = 0;
+  let wB = 0;
+  let maxVar = 0;
+  let best = 128;
+
+  for (let t = 0; t < 256; t++) {
+    wB += hist[t];
+    if (wB === 0) continue;
+    const wF = total - wB;
+    if (wF === 0) break;
+    sumB += t * hist[t];
+    const mB = sumB / wB;
+    const mF = (sum - sumB) / wF;
+    const between = wB * wF * (mB - mF) * (mB - mF);
+    if (between > maxVar) {
+      maxVar = between;
+      best = t;
+    }
+  }
+  return best;
+}
+
+/** Removes black UI border lines touching the outer edges of the crop via BFS flood-fill */
+function cleanBorderNoise(binary: Uint8Array, w: number, h: number) {
+  const visited = new Uint8Array(w * h);
+  const queue = new Int32Array(w * h);
+  let head = 0;
+  let tail = 0;
+
+  const enqueue = (idx: number) => {
+    if (visited[idx] || binary[idx] !== 0) return;
+    visited[idx] = 1;
+    queue[tail++] = idx;
+  };
+
+  for (let x = 0; x < w; x++) {
+    enqueue(x);
+    enqueue((h - 1) * w + x);
+  }
+  for (let y = 0; y < h; y++) {
+    enqueue(y * w);
+    enqueue(y * w + (w - 1));
+  }
+
+  while (head < tail) {
+    const idx = queue[head++];
+    binary[idx] = 255; // erase border-connected dark pixel
+    const x = idx % w;
+    const y = (idx - x) / w;
+    if (x > 0) enqueue(idx - 1);
+    if (x < w - 1) enqueue(idx + 1);
+    if (y > 0) enqueue(idx - w);
+    if (y < h - 1) enqueue(idx + w);
+  }
+}
+
 function cropAndPreprocess(
   video: HTMLVideoElement,
   region: OcrRegion,
-  threshold: number,
+  autoThreshold: boolean,
+  manualThreshold: number,
+  cleanBorders: boolean,
   targetCanvas: HTMLCanvasElement,
 ): boolean {
   const vw = video.videoWidth;
@@ -126,31 +203,55 @@ function cropAndPreprocess(
   const sh = Math.max(4, Math.round(region.h * scaleY));
 
   const upscale = 3;
-  const pad = 12;
-  targetCanvas.width = sw * upscale + pad * 2;
-  targetCanvas.height = sh * upscale + pad * 2;
+  const cropW = sw * upscale;
+  const cropH = sh * upscale;
+  const pad = 16;
 
-  const ctx = targetCanvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return false;
+  // Draw upscaled region without padding first for clean Otsu + border cleaning
+  const tmp = document.createElement('canvas');
+  tmp.width = cropW;
+  tmp.height = cropH;
+  const tctx = tmp.getContext('2d', { willReadFrequently: true });
+  if (!tctx) return false;
+  tctx.imageSmoothingEnabled = true;
+  tctx.drawImage(video, sx, sy, sw, sh, 0, 0, cropW, cropH);
 
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(video, sx, sy, sw, sh, pad, pad, sw * upscale, sh * upscale);
-
-  const imgData = ctx.getImageData(0, 0, targetCanvas.width, targetCanvas.height);
-  const d = imgData.data;
-  for (let i = 0; i < d.length; i += 4) {
-    // Perceived luminance
-    let lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  const raw = tctx.getImageData(0, 0, cropW, cropH);
+  const d = raw.data;
+  const gray = new Uint8Array(cropW * cropH);
+  for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+    let lum = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
     if (region.invertText) lum = 255 - lum;
-    const bin = lum > threshold ? 255 : 0;
-    d[i] = bin;
-    d[i + 1] = bin;
-    d[i + 2] = bin;
+    gray[p] = lum;
+  }
+
+  const thresh = autoThreshold ? computeOtsuThreshold(gray) : manualThreshold;
+  const binary = new Uint8Array(cropW * cropH);
+  for (let p = 0; p < gray.length; p++) {
+    binary[p] = gray[p] > thresh ? 255 : 0;
+  }
+
+  if (cleanBorders) {
+    cleanBorderNoise(binary, cropW, cropH);
+  }
+
+  for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+    const v = binary[p];
+    d[i] = v;
+    d[i + 1] = v;
+    d[i + 2] = v;
     d[i + 3] = 255;
   }
-  ctx.putImageData(imgData, 0, 0);
+  tctx.putImageData(raw, 0, 0);
+
+  // Paint onto padded target canvas
+  targetCanvas.width = cropW + pad * 2;
+  targetCanvas.height = cropH + pad * 2;
+  const ctx = targetCanvas.getContext('2d');
+  if (!ctx) return false;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
+  ctx.drawImage(tmp, pad, pad);
   return true;
 }
 
@@ -161,8 +262,11 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
   const [ocrRunning, setOcrRunning] = useState(false);
   const [ocrStatus, setOcrStatus] = useState<string>('Idle — pilih layar/window game terlebih dahulu');
   const [autoSync, setAutoSync] = useState(true);
-  const [zoomHud, setZoomHud] = useState(true);
-  const [intervalMs, setIntervalMs] = useState(1200);
+  const [smartFilter, setSmartFilter] = useState(true);
+  const [autoThreshold, setAutoThreshold] = useState(true);
+  const [cleanBorders, setCleanBorders] = useState(true);
+  const [viewMode, setViewMode] = useState<ViewMode>('center-hud');
+  const [intervalMs, setIntervalMs] = useState(1000);
   const [threshold, setThreshold] = useState(140);
   const [videoDims, setVideoDims] = useState<{ w: number; h: number } | null>(null);
 
@@ -182,8 +286,15 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
   matchRef.current = match;
   const autoSyncRef = useRef(autoSync);
   autoSyncRef.current = autoSync;
+  const smartFilterRef = useRef(smartFilter);
+  smartFilterRef.current = smartFilter;
+  const autoThresholdRef = useRef(autoThreshold);
+  autoThresholdRef.current = autoThreshold;
+  const cleanBordersRef = useRef(cleanBorders);
+  cleanBordersRef.current = cleanBorders;
   const thresholdRef = useRef(threshold);
   thresholdRef.current = threshold;
+  const pendingReadsRef = useRef<Map<string, string>>(new Map());
 
   const dragRef = useRef<{
     mode: 'move' | 'resize';
@@ -248,13 +359,13 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
       const track = stream.getVideoTracks()[0];
       track.onended = () => stopCapture();
       setCapturing(true);
-      setOcrStatus('Layar tertangkap! Sesuaikan kotak ROI lalu klik Start OCR.');
+      setOcrStatus('Layar tertangkap! Paskan kotak ROI lalu klik Start Auto-OCR.');
     } catch {
       setOcrStatus('Capture dibatalkan oleh pengguna.');
     }
   };
 
-  // Live B&W threshold preview of the selected ROI box
+  // Live B&W preprocessed preview of selected ROI
   useEffect(() => {
     if (!capturing) return;
     const id = setInterval(() => {
@@ -262,9 +373,16 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
       const canvas = previewCanvasRef.current;
       const sel = regionsRef.current.find((r) => r.id === selectedId);
       if (video && canvas && sel && video.readyState >= 2) {
-        cropAndPreprocess(video, sel, thresholdRef.current, canvas);
+        cropAndPreprocess(
+          video,
+          sel,
+          autoThresholdRef.current,
+          thresholdRef.current,
+          cleanBordersRef.current,
+          canvas,
+        );
       }
-    }, 300);
+    }, 250);
     return () => clearInterval(id);
   }, [capturing, selectedId]);
 
@@ -275,9 +393,9 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
       const box = canvasBoxRef.current;
       if (!drag || !box) return;
       const rect = box.getBoundingClientRect();
-      const visibleHeight = zoomHud ? CANVAS_HEIGHT * 0.22 : CANVAS_HEIGHT;
-      const scaleX = CANVAS_WIDTH / rect.width;
-      const scaleY = visibleHeight / rect.height;
+      const vp = getViewport(viewMode);
+      const scaleX = vp.vw / rect.width;
+      const scaleY = vp.vh / rect.height;
       const dx = Math.round((e.clientX - drag.startClientX) * scaleX);
       const dy = Math.round((e.clientY - drag.startClientY) * scaleY);
 
@@ -308,7 +426,7 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
     };
-  }, [zoomHud]);
+  }, [viewMode]);
 
   const handleToggleOcr = async () => {
     if (ocrRunning) {
@@ -323,6 +441,7 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
     setOcrStatus('Memuat OCR engine (tesseract.js)...');
     setOcrRunning(true);
     runningRef.current = true;
+    pendingReadsRef.current.clear();
 
     try {
       if (!workerRef.current) {
@@ -339,7 +458,14 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
         offscreenCanvasRef.current = document.createElement('canvas');
       }
 
-      setOcrStatus('Auto-OCR aktif — membaca angka secara real-time...');
+      setOcrStatus('Auto-OCR aktif — Otsu + Edge Clean + Stability Filter');
+
+      const confirmStable = (key: string, candidate: string): boolean => {
+        if (!smartFilterRef.current) return true;
+        const prev = pendingReadsRef.current.get(key);
+        pendingReadsRef.current.set(key, candidate);
+        return prev === candidate;
+      };
 
       const scanLoop = async () => {
         if (!runningRef.current) return;
@@ -358,7 +484,14 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
 
           for (const region of enabledRegions) {
             if (!runningRef.current) break;
-            const ok = cropAndPreprocess(video, region, thresholdRef.current, offscreen);
+            const ok = cropAndPreprocess(
+              video,
+              region,
+              autoThresholdRef.current,
+              thresholdRef.current,
+              cleanBordersRef.current,
+              offscreen,
+            );
             if (!ok) continue;
 
             const result = await worker.recognize(offscreen);
@@ -367,73 +500,92 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
 
             if (!autoSyncRef.current || !rawText) continue;
 
+            const checkInt = (cur: number, next: number | null, maxStep: number): number | null => {
+              if (next === null || next === cur) return null;
+              if (smartFilterRef.current && cur > 0) {
+                if (next < cur || next - cur > maxStep) return null;
+              }
+              return confirmStable(region.label, String(next)) ? next : null;
+            };
+
             if (region.label === 'killscore1') {
-              const v = parseIntClamped(rawText, 0, 99);
-              if (v !== null && v !== nextBlue.kills) {
+              const v = checkInt(nextBlue.kills, parseIntClamped(rawText, 0, 99), 4);
+              if (v !== null) {
                 nextBlue.kills = v;
                 changed = true;
               }
             } else if (region.label === 'killscore2') {
-              const v = parseIntClamped(rawText, 0, 99);
-              if (v !== null && v !== nextRed.kills) {
+              const v = checkInt(nextRed.kills, parseIntClamped(rawText, 0, 99), 4);
+              if (v !== null) {
                 nextRed.kills = v;
                 changed = true;
               }
             } else if (region.label === 'turret1') {
-              const v = parseIntClamped(rawText, 0, 9);
-              if (v !== null && v !== nextBlue.turrets) {
+              const v = checkInt(nextBlue.turrets, parseIntClamped(rawText, 0, 9), 2);
+              if (v !== null) {
                 nextBlue.turrets = v;
                 changed = true;
               }
             } else if (region.label === 'turret2') {
-              const v = parseIntClamped(rawText, 0, 9);
-              if (v !== null && v !== nextRed.turrets) {
+              const v = checkInt(nextRed.turrets, parseIntClamped(rawText, 0, 9), 2);
+              if (v !== null) {
                 nextRed.turrets = v;
                 changed = true;
               }
             } else if (region.label === 'turtle1') {
-              const v = parseIntClamped(rawText, 0, 3);
-              if (v !== null && v !== nextBlue.turtles) {
+              const v = checkInt(nextBlue.turtles, parseIntClamped(rawText, 0, 3), 1);
+              if (v !== null) {
                 nextBlue.turtles = v;
                 changed = true;
               }
             } else if (region.label === 'turtle2') {
-              const v = parseIntClamped(rawText, 0, 3);
-              if (v !== null && v !== nextRed.turtles) {
+              const v = checkInt(nextRed.turtles, parseIntClamped(rawText, 0, 3), 1);
+              if (v !== null) {
                 nextRed.turtles = v;
                 changed = true;
               }
             } else if (region.label === 'lord1') {
-              const v = parseIntClamped(rawText, 0, 15);
-              if (v !== null && v !== nextBlue.lords) {
+              const v = checkInt(nextBlue.lords, parseIntClamped(rawText, 0, 15), 1);
+              if (v !== null) {
                 nextBlue.lords = v;
                 changed = true;
               }
             } else if (region.label === 'lord2') {
-              const v = parseIntClamped(rawText, 0, 15);
-              if (v !== null && v !== nextRed.lords) {
+              const v = checkInt(nextRed.lords, parseIntClamped(rawText, 0, 15), 1);
+              if (v !== null) {
                 nextRed.lords = v;
                 changed = true;
               }
-            } else if (region.label === 'gold1') {
-              const g = parseGoldString(rawText);
-              if (g && g !== nextBlue.gold) {
-                nextBlue.gold = g;
-                changed = true;
-              }
-            } else if (region.label === 'gold2') {
-              const g = parseGoldString(rawText);
-              if (g && g !== nextRed.gold) {
-                nextRed.gold = g;
-                changed = true;
+            } else if (region.label === 'gold1' || region.label === 'gold2') {
+              const parsed = parseGoldRaw(rawText);
+              const target = region.label === 'gold1' ? nextBlue : nextRed;
+              const curRaw = parseGoldRaw(target.gold) ?? 0;
+              if (parsed !== null) {
+                const reasonable =
+                  !smartFilterRef.current ||
+                  curRaw === 0 ||
+                  (parsed >= curRaw - 2000 && parsed <= curRaw + 8000);
+                const formatted = formatGoldRaw(parsed);
+                if (reasonable && formatted !== target.gold && confirmStable(region.label, formatted)) {
+                  target.gold = formatted;
+                  changed = true;
+                }
               }
             } else if (region.label === 'timer') {
               const sec = parseTimerSeconds(rawText);
-              if (sec !== null && Math.abs(sec - curMatch.timerSeconds) >= 1) {
-                matchPatch.timerSeconds = sec;
-                matchPatch.timerRunning = false;
-                matchPatch.timerUpdatedAt = Date.now();
-                changed = true;
+              if (sec !== null) {
+                const liveCur = curMatch.timerRunning
+                  ? curMatch.timerSeconds + Math.floor((Date.now() - curMatch.timerUpdatedAt) / 1000)
+                  : curMatch.timerSeconds;
+                const drift = Math.abs(sec - liveCur);
+                const reasonable =
+                  !smartFilterRef.current || liveCur === 0 || (sec >= liveCur - 2 && sec <= liveCur + 15);
+                if (reasonable && (drift >= 2 || !curMatch.timerRunning)) {
+                  matchPatch.timerSeconds = sec;
+                  matchPatch.timerRunning = true;
+                  matchPatch.timerUpdatedAt = Date.now();
+                  changed = true;
+                }
               }
             }
           }
@@ -527,7 +679,9 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
   };
 
   const selectedRegion = regions.find((r) => r.id === selectedId) ?? regions[0];
-  const visibleHeight = zoomHud ? CANVAS_HEIGHT * 0.22 : CANVAS_HEIGHT;
+  const vp = getViewport(viewMode);
+  const videoScaleX = CANVAS_WIDTH / vp.vw;
+  const videoScaleY = CANVAS_HEIGHT / vp.vh;
 
   return (
     <div className="space-y-4">
@@ -575,27 +729,52 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
               onChange={(e) => setAutoSync(e.target.checked)}
               className="accent-[var(--accent-primary)]"
             />
-            Auto-Sync Scoreboard
+            Auto-Sync
+          </label>
+
+          <label
+            title="Filter 2-frame stability + anti-loncat angka MLBB agar tidak kedip"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              checked={smartFilter}
+              onChange={(e) => setSmartFilter(e.target.checked)}
+              className="accent-[var(--accent-primary)]"
+            />
+            <ShieldCheck size={13} className="text-[var(--status-live)]" />
+            Smart Filter
           </label>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setZoomHud((v) => !v)}
-            className={`studio-focus inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
-              zoomHud
-                ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] border-[var(--accent-primary)]/30'
-                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
-            }`}
-          >
-            {zoomHud ? <ZoomOut size={13} /> : <ZoomIn size={13} />}
-            {zoomHud ? 'Zoom Top HUD' : 'Full Screen'}
-          </button>
+          {/* 3-Mode Zoom Switcher */}
+          <div className="inline-flex p-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+            {(
+              [
+                { id: 'center-hud', label: 'Center 2×' },
+                { id: 'top-hud', label: 'Top HUD' },
+                { id: 'full', label: 'Full' },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setViewMode(m.id)}
+                className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                  viewMode === m.id
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-xs'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
 
           <label className="studio-focus inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer">
             <Upload size={13} />
-            Import profile_MLBB.json
+            Import
             <input
               type="file"
               accept="application/json"
@@ -644,12 +823,12 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
               )}
             </div>
 
-            {/* Interactive Video + ROI Overlay */}
+            {/* Interactive Video + ROI Overlay (Zoomed cleanly to Center HUD / Top HUD / Full) */}
             <div
               ref={canvasBoxRef}
               className="relative w-full overflow-hidden rounded-lg bg-black border border-white/10 select-none"
               style={{
-                aspectRatio: zoomHud ? `${CANVAS_WIDTH} / ${visibleHeight}` : '16 / 9',
+                aspectRatio: `${vp.vw} / ${vp.vh}`,
               }}
             >
               <video
@@ -660,9 +839,13 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
                   const v = e.currentTarget;
                   setVideoDims({ w: v.videoWidth, h: v.videoHeight });
                 }}
-                className="w-full h-full object-cover object-top pointer-events-none"
+                className="absolute top-0 left-0 pointer-events-none"
                 style={{
-                  transformOrigin: 'top left',
+                  width: `${videoScaleX * 100}%`,
+                  height: `${videoScaleY * 100}%`,
+                  maxWidth: 'none',
+                  objectFit: 'fill',
+                  transform: `translate(${-(vp.vx / CANVAS_WIDTH) * 100}%, ${-(vp.vy / CANVAS_HEIGHT) * 100}%)`,
                 }}
               />
 
@@ -673,15 +856,17 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
                     Belum ada layar game yang ditangkap
                   </p>
                   <p className="text-xs max-w-md mt-1">
-                    Klik <strong>Capture Layar / Window Game</strong> lalu pilih OBS Windowed Projector, Scrcpy, atau Emulator MLBB. Kotak-kotak ROI bisa langsung kamu geser di atas video!
+                    Klik <strong>Capture Layar / Window Game</strong> lalu pilih OBS Windowed Projector, Scrcpy, atau Emulator MLBB. Gunakan mode <strong>Center 2×</strong> biar angka terlihat besar!
                   </p>
                 </div>
               )}
 
-              {/* Draggable ROI Boxes */}
+              {/* Draggable ROI Boxes — label only on selected box so it never obscures adjacent numbers */}
               {regions.map((r) => {
                 if (!r.enabled) return null;
-                if (zoomHud && r.y > visibleHeight) return null;
+                if (r.x + r.w < vp.vx || r.x > vp.vx + vp.vw || r.y + r.h < vp.vy || r.y > vp.vy + vp.vh) {
+                  return null;
+                }
                 const isSelected = r.id === selectedId;
                 return (
                   <div
@@ -702,40 +887,38 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
                     }}
                     className="absolute cursor-move"
                     style={{
-                      left: `${(r.x / CANVAS_WIDTH) * 100}%`,
-                      top: `${(r.y / visibleHeight) * 100}%`,
-                      width: `${(r.w / CANVAS_WIDTH) * 100}%`,
-                      height: `${(r.h / visibleHeight) * 100}%`,
+                      left: `${((r.x - vp.vx) / vp.vw) * 100}%`,
+                      top: `${((r.y - vp.vy) / vp.vh) * 100}%`,
+                      width: `${(r.w / vp.vw) * 100}%`,
+                      height: `${(r.h / vp.vh) * 100}%`,
                       border: `2px solid ${isSelected ? '#d94826' : r.color}`,
-                      backgroundColor: isSelected ? 'rgba(217, 72, 38, 0.22)' : `${r.color}22`,
-                      zIndex: isSelected ? 20 : 10,
+                      backgroundColor: isSelected ? 'rgba(217, 72, 38, 0.2)' : `${r.color}18`,
+                      zIndex: isSelected ? 25 : 10,
                     }}
                   >
-                    <span
-                      className="absolute -top-4 left-0 px-1 rounded text-[9px] font-mono-data font-bold text-white whitespace-nowrap pointer-events-none"
-                      style={{ backgroundColor: isSelected ? '#d94826' : '#141518' }}
-                    >
-                      {r.label}
-                      {r.lastValue ? `: ${r.lastValue}` : ''}
-                    </span>
-
                     {isSelected && (
-                      <div
-                        onPointerDown={(e) => {
-                          e.stopPropagation();
-                          dragRef.current = {
-                            mode: 'resize',
-                            id: r.id,
-                            startClientX: e.clientX,
-                            startClientY: e.clientY,
-                            origX: r.x,
-                            origY: r.y,
-                            origW: r.w,
-                            origH: r.h,
-                          };
-                        }}
-                        className="absolute -right-1.5 -bottom-1.5 w-3 h-3 rounded-xs bg-[#d94826] border border-white cursor-nwse-resize"
-                      />
+                      <>
+                        <span className="absolute -top-5 left-0 px-1.5 py-0.5 rounded bg-[#d94826] text-[10px] font-mono-data font-bold text-white whitespace-nowrap pointer-events-none shadow">
+                          {r.displayName}
+                          {r.lastValue ? `: ${r.lastValue}` : ''}
+                        </span>
+                        <div
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            dragRef.current = {
+                              mode: 'resize',
+                              id: r.id,
+                              startClientX: e.clientX,
+                              startClientY: e.clientY,
+                              origX: r.x,
+                              origY: r.y,
+                              origW: r.w,
+                              origH: r.h,
+                            };
+                          }}
+                          className="absolute -right-1.5 -bottom-1.5 w-3.5 h-3.5 rounded-xs bg-[#d94826] border-2 border-white cursor-nwse-resize"
+                        />
+                      </>
                     )}
                   </div>
                 );
@@ -803,7 +986,7 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
               {/* Preprocessed B&W Preview */}
               <div className="space-y-1">
                 <span className="block text-[10px] font-semibold uppercase text-[var(--text-muted)]">
-                  Preview B&W yang Dibaca OCR
+                  Preview B&W Bersih (Otsu + Edge Clean)
                 </span>
                 <div className="h-16 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] flex items-center justify-center overflow-hidden p-1">
                   <canvas ref={previewCanvasRef} className="max-h-full max-w-full object-contain" />
@@ -831,52 +1014,77 @@ export const OcrPanel: React.FC<OcrPanelProps> = ({ match, onUpdateMatch }) => {
                 ))}
               </div>
 
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <label className="block">
-                  <span className="block text-[10px] font-semibold uppercase text-[var(--text-muted)] mb-1">
-                    Threshold ({threshold})
-                  </span>
-                  <input
-                    type="range"
-                    min={60}
-                    max={220}
-                    value={threshold}
-                    onChange={(e) => setThreshold(Number(e.target.value))}
-                    className="w-full accent-[var(--accent-primary)]"
-                  />
-                </label>
+              <div className="space-y-2 pt-1">
+                <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-[var(--text-secondary)]">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoThreshold}
+                      onChange={(e) => setAutoThreshold(e.target.checked)}
+                      className="accent-[var(--accent-primary)]"
+                    />
+                    Auto-Threshold (Otsu)
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={cleanBorders}
+                      onChange={(e) => setCleanBorders(e.target.checked)}
+                      className="accent-[var(--accent-primary)]"
+                    />
+                    Clean Border
+                  </label>
+                </div>
 
-                <label className="block">
-                  <span className="block text-[10px] font-semibold uppercase text-[var(--text-muted)] mb-1">
-                    Scan Interval
-                  </span>
-                  <select
-                    value={intervalMs}
-                    onChange={(e) => setIntervalMs(Number(e.target.value))}
-                    className="studio-focus w-full px-2 py-1 rounded bg-[var(--bg-base)] border border-[var(--border-subtle)] text-xs font-mono-data"
-                  >
-                    <option value={800}>0.8s (Fast)</option>
-                    <option value={1200}>1.2s (Balanced)</option>
-                    <option value={2000}>2.0s (Light)</option>
-                  </select>
-                </label>
+                {!autoThreshold && (
+                  <label className="block">
+                    <span className="block text-[10px] font-semibold uppercase text-[var(--text-muted)] mb-1">
+                      Manual Threshold ({threshold})
+                    </span>
+                    <input
+                      type="range"
+                      min={60}
+                      max={220}
+                      value={threshold}
+                      onChange={(e) => setThreshold(Number(e.target.value))}
+                      className="w-full accent-[var(--accent-primary)]"
+                    />
+                  </label>
+                )}
+
+                <div className="grid grid-cols-2 gap-2 items-center">
+                  <label className="block">
+                    <span className="block text-[10px] font-semibold uppercase text-[var(--text-muted)] mb-1">
+                      Scan Interval
+                    </span>
+                    <select
+                      value={intervalMs}
+                      onChange={(e) => setIntervalMs(Number(e.target.value))}
+                      className="studio-focus w-full px-2 py-1 rounded bg-[var(--bg-base)] border border-[var(--border-subtle)] text-xs font-mono-data"
+                    >
+                      <option value={800}>0.8s (Fast)</option>
+                      <option value={1000}>1.0s (Balanced)</option>
+                      <option value={1800}>1.8s (Light)</option>
+                    </select>
+                  </label>
+
+                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer mt-4">
+                    <input
+                      type="checkbox"
+                      checked={selectedRegion.invertText}
+                      onChange={(e) =>
+                        setRegions((prev) =>
+                          prev.map((r) =>
+                            r.id === selectedRegion.id ? { ...r, invertText: e.target.checked } : r,
+                          ),
+                        )
+                      }
+                      className="accent-[var(--accent-primary)]"
+                    />
+                    Invert Text
+                  </label>
+                </div>
               </div>
-
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={selectedRegion.invertText}
-                  onChange={(e) =>
-                    setRegions((prev) =>
-                      prev.map((r) =>
-                        r.id === selectedRegion.id ? { ...r, invertText: e.target.checked } : r,
-                      ),
-                    )
-                  }
-                  className="accent-[var(--accent-primary)]"
-                />
-                Invert Text (teks terang di background gelap)
-              </label>
             </section>
           )}
 
