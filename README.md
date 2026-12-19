@@ -94,7 +94,5 @@ npm run build:exe
 ---
 
 ## Live Demo Deployment (Vercel)
-This repository includes [`vercel.json`](./vercel.json) for 1-click static deployment on **Vercel**:
-1. Import `https://github.com/Zsxam/mlbb-overlay-studio` on [vercel.com](https://vercel.com).
-2. Click **Deploy** (uses `npm run build` → `dist/`).
-3. Open the Control Panel and click **Open Overlay** in a second tab to test real-time cross-tab sync right in the browser!
+This repository has been deployed at https://zsxam-overlay-studio.vercel.app/. 
+Feel free to give it a try.
