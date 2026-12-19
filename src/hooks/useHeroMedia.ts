@@ -10,13 +10,29 @@ export function useHeroMedia() {
     try {
       const res = await fetch('/api/hero-media');
       if (res.ok) {
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const data = (await res.json()) as HeroMediaCatalog;
+          if (data?.portraits && data?.voicelines) {
+            setMedia(data);
+            return;
+          }
+        }
+      }
+    } catch {
+      // fall through to static manifest for Vercel / static hosting
+    }
+
+    try {
+      const res = await fetch('/hero-manifest.json');
+      if (res.ok) {
         const data = (await res.json()) as HeroMediaCatalog;
         if (data?.portraits && data?.voicelines) {
           setMedia(data);
         }
       }
     } catch {
-      // static demo mode fallback
+      // ignore if manifest not present
     }
   }, []);
 
