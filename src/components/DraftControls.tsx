@@ -42,6 +42,7 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'All' | HeroRole>('All');
+  const [monitorAudio, setMonitorAudio] = useState(true);
 
   const playVoicePreview = (heroId: string) => {
     const url = heroMedia.voicelines[heroId];
@@ -75,6 +76,10 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
   const handleAssignHero = (heroId: string) => {
     if (draft.activePhase === 'ready') return;
 
+    if (monitorAudio && draft.style.enableVoiceLines) {
+      playVoicePreview(heroId);
+    }
+
     if (draft.activePhase === 'ban') {
       const key = draft.activeSide === 'blue' ? 'blueBans' : 'redBans';
       const nextBans = [...draft[key]];
@@ -83,6 +88,8 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
       onUpdateDraft({
         [key]: nextBans,
         activeSlotIndex: nextEmpty !== -1 ? nextEmpty : draft.activeSlotIndex,
+        lastPickedHeroId: heroId,
+        lastPickedAt: Date.now(),
       });
     } else {
       const key = draft.activeSide === 'blue' ? 'bluePicks' : 'redPicks';
@@ -440,6 +447,19 @@ export const DraftControls: React.FC<DraftControlsProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setMonitorAudio((v) => !v)}
+            title="Play hero voiceline locally in Control Panel when picking/banning"
+            className={`studio-focus inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+              monitorAudio
+                ? 'bg-[var(--status-live-bg)] text-[var(--status-live)] border-[var(--status-live)]/30'
+                : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border-subtle)]'
+            }`}
+          >
+            <Volume2 size={13} />
+            {monitorAudio ? 'Panel Audio ON' : 'Panel Audio OFF'}
+          </button>
           <button
             type="button"
             onClick={handleSwapDraft}

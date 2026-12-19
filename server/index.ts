@@ -23,6 +23,9 @@ fs.mkdirSync(VOICELINES_DIR, { recursive: true });
 
 const HERO_ALIASES: Record<string, string> = {
   arlot: 'arlott',
+  beleric: 'belerick',
+  carmila: 'carmilla',
+  dyroth: 'dyrroth',
   change: 'change',
   yuzhong: 'yu-zhong',
   xborg: 'x-borg',
