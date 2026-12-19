@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 320" width="360" height="320" fill="none" role="img" aria-label="ZSXAM Overlay Tool Logo">
+  <!-- Emblem centered at x=180 -->
+  <g transform="translate(92, 24)">
+    <!-- Top modular HUD bracket -->
+    <path d="M0 0 H160 V18 H114 L96 36 H36 V58 H0 Z" fill="#141518" />
+    <!-- Signal Vermilion 45-degree diagonal slash -->
+    <polygon points="96,36 152,36 64,124 8,124" fill="#D94826" />
+    <!-- Bottom modular HUD bracket -->
+    <path d="M160 160 H0 V142 H46 L64 124 H124 V102 H160 Z" fill="#141518" />
+    <!-- Broadcast live-tally dot -->
+    <circle cx="180" cy="11" r="11" fill="#D94826" />
+  </g>
+
+  <!-- Wordmark -->
+  <text
+    x="172"
+    y="246"
+    text-anchor="middle"
+    fill="#141518"
+    font-family="'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, sans-serif"
+    font-size="48"
+    font-weight="800"
+    letter-spacing="2"
+  >ZSXAM</text>
+
+  <!-- Subtitle -->
+  <text
+    x="172"
+    y="278"
+    text-anchor="middle"
+    fill="#646770"
+    font-family="'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, sans-serif"
+    font-size="16"
+    font-weight="600"
+    letter-spacing="5.5"
+  >OVERLAY TOOL</text>
+</svg>

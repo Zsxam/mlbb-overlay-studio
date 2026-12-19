@@ -81,8 +81,41 @@ export interface DraftPickSlot {
   lane: LaneRole;
 }
 
+export type DraftLayoutType = 'bans-top' | 'bans-bottom' | 'side-vertical';
+
+export type DraftWidgetId =
+  | 'draftBg'
+  | 'customFrame'
+  | 'blueHeader'
+  | 'redHeader'
+  | 'bluePicks'
+  | 'redPicks'
+  | 'blueBans'
+  | 'redBans'
+  | 'centerHub';
+
+export interface DraftWidgetStyle {
+  label: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  visible: boolean;
+  direction: 'row' | 'column';
+  gap: number;
+  fontSize: number;
+  color: string;
+  backgroundColor: string;
+  borderColor: string;
+  borderWidth: number;
+  borderRadius: number;
+  zIndex: number;
+  opacity: number;
+}
+
 export interface DraftStyleConfig {
   presetId: string;
+  layoutType: DraftLayoutType;
   fontFamily: string;
   bgColor: string;
   bgOpacity: number;
@@ -98,6 +131,7 @@ export interface DraftStyleConfig {
   showBansInPostDraft: boolean;
   enableVoiceLines: boolean;
   voiceVolume: number;
+  centerLogoUrl: string;
   draftFrameUrl: string;
   draftFrameOpacity: number;
   draftFrameFit: 'cover' | 'contain' | 'fill';
@@ -106,6 +140,7 @@ export interface DraftStyleConfig {
   postDraftFrameFit: 'cover' | 'contain' | 'fill';
   customHeroImages: Record<string, string>;
   customCss: string;
+  widgets: Record<DraftWidgetId, DraftWidgetStyle>;
 }
 
 export interface DraftData {

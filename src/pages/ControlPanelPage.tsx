@@ -102,15 +102,16 @@ export const ControlPanelPage: React.FC = () => {
         <div>
           {/* Brand Header */}
           <div className="px-4 py-4 border-b border-[var(--border-subtle)] flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#141518] text-white flex items-center justify-center font-extrabold text-xs tracking-tight relative">
-              ML
-              <span className="w-2 h-2 rounded-full bg-[var(--accent-primary)] absolute -top-0.5 -right-0.5 ring-2 ring-white" />
-            </div>
+            <img
+              src="/zsxam-logo-icon.svg"
+              alt="ZSXAM Overlay Studio"
+              className="w-9 h-8 object-contain shrink-0"
+            />
             <div className="min-w-0">
-              <h1 className="text-sm font-bold text-[var(--text-primary)] leading-tight truncate">
-                MLBB Overlay Studio
+              <h1 className="text-sm font-extrabold tracking-tight text-[var(--text-primary)] leading-tight truncate">
+                ZSXAM Studio
               </h1>
-              <p className="text-[11px] text-[var(--text-muted)]">Broadcast Control Desk</p>
+              <p className="text-[11px] text-[var(--text-muted)]">MLBB Overlay Tool</p>
             </div>
           </div>
 
@@ -312,14 +313,12 @@ export const ControlPanelPage: React.FC = () => {
                       Global Bans: {state.draft.globalBans.length}
                     </span>
                   </div>
-                  <div className="w-full h-44 sm:h-56 rounded-lg overflow-hidden monitor-checkerboard border border-white/10 relative">
-                    <div className="w-full aspect-video absolute bottom-0 left-0">
-                      <DraftRenderer
-                        match={state.match}
-                        draft={state.draft}
-                        heroMedia={heroMedia}
-                      />
-                    </div>
+                  <div className="w-full aspect-video max-h-[360px] mx-auto rounded-lg overflow-hidden monitor-checkerboard border border-white/10">
+                    <DraftRenderer
+                      match={state.match}
+                      draft={state.draft}
+                      heroMedia={heroMedia}
+                    />
                   </div>
                 </section>
 

@@ -1,4 +1,8 @@
-# MLBB Overlay Studio
+<p align="center">
+  <img src="./public/zsxam-logo-full.svg" alt="ZSXAM Overlay Studio" width="180" />
+</p>
+
+# ZSXAM — MLBB Overlay Studio
 
 A lightweight, real-time, and visually customizable esports broadcast overlay studio for **Mobile Legends: Bang Bang** — designed to plug straight into **OBS Studio** as a transparent Browser Source.
 

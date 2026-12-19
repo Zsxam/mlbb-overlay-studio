@@ -1,6 +1,9 @@
 import type {
   DraftData,
+  DraftLayoutType,
   DraftStyleConfig,
+  DraftWidgetId,
+  DraftWidgetStyle,
   MatchData,
   OverlayState,
   ThemeConfig,
@@ -378,10 +381,255 @@ export const PRESET_THEMES: ThemeConfig[] = [
 
 export const WIDGET_IDS: WidgetId[] = Object.keys(PRESET_THEMES[0].widgets) as WidgetId[];
 
+function dw(
+  label: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  overrides: Partial<DraftWidgetStyle> = {},
+): DraftWidgetStyle {
+  return {
+    label,
+    x,
+    y,
+    width,
+    height,
+    visible: true,
+    direction: 'row',
+    gap: 8,
+    fontSize: 20,
+    color: '#ffffff',
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
+    borderWidth: 0,
+    borderRadius: 8,
+    zIndex: 10,
+    opacity: 1,
+    ...overrides,
+  };
+}
+
+export interface DraftLayoutTemplate {
+  id: DraftLayoutType;
+  name: string;
+  description: string;
+  widgets: Record<DraftWidgetId, DraftWidgetStyle>;
+}
+
+export const DRAFT_LAYOUT_TEMPLATES: DraftLayoutTemplate[] = [
+  {
+    id: 'bans-top',
+    name: 'Bans Atas (MPL)',
+    description: 'Bans di atas, 5 Pick kiri & kanan, Timer di tengah',
+    widgets: {
+      draftBg: dw('Draft Backdrop', 0, 720, 1920, 360, {
+        backgroundColor: 'rgba(11, 14, 22, 0.94)',
+        borderColor: 'rgba(148, 163, 184, 0.28)',
+        borderWidth: 2,
+        borderRadius: 0,
+        zIndex: 1,
+      }),
+      customFrame: dw('Custom Frame PNG', 0, 720, 1920, 360, {
+        zIndex: 3,
+      }),
+      blueHeader: dw('Blue Team Header', 24, 734, 340, 56, {
+        fontSize: 26,
+        zIndex: 10,
+      }),
+      blueBans: dw('Blue Bans', 380, 734, 460, 56, {
+        direction: 'row',
+        gap: 6,
+        fontSize: 12,
+        zIndex: 10,
+      }),
+      centerHub: dw('Center Timer & Logo', 856, 734, 208, 330, {
+        backgroundColor: 'rgba(15, 23, 42, 0.72)',
+        borderColor: 'rgba(148, 163, 184, 0.25)',
+        borderWidth: 1,
+        borderRadius: 10,
+        fontSize: 34,
+        zIndex: 10,
+      }),
+      redBans: dw('Red Bans', 1080, 734, 460, 56, {
+        direction: 'row',
+        gap: 6,
+        fontSize: 12,
+        zIndex: 10,
+      }),
+      redHeader: dw('Red Team Header', 1556, 734, 340, 56, {
+        fontSize: 26,
+        zIndex: 10,
+      }),
+      bluePicks: dw('Blue Picks (5)', 24, 804, 816, 260, {
+        direction: 'row',
+        gap: 8,
+        fontSize: 19,
+        zIndex: 10,
+      }),
+      redPicks: dw('Red Picks (5)', 1080, 804, 816, 260, {
+        direction: 'row',
+        gap: 8,
+        fontSize: 19,
+        zIndex: 10,
+      }),
+    },
+  },
+  {
+    id: 'bans-bottom',
+    name: 'Bans Bawah (Starvion)',
+    description: 'Header di atas, 5 Pick + Center Hub di tengah, Hero Ban di bawah',
+    widgets: {
+      draftBg: dw('Draft Backdrop', 0, 650, 1920, 430, {
+        backgroundColor: 'rgba(14, 16, 24, 0.95)',
+        borderColor: 'rgba(148, 163, 184, 0.25)',
+        borderWidth: 1,
+        borderRadius: 0,
+        zIndex: 1,
+      }),
+      customFrame: dw('Custom Frame PNG', 0, 650, 1920, 430, {
+        zIndex: 3,
+      }),
+      blueHeader: dw('Blue Team Header', 0, 650, 760, 72, {
+        backgroundColor: 'rgba(255, 255, 255, 0.96)',
+        color: '#141518',
+        fontSize: 30,
+        borderRadius: 0,
+        zIndex: 10,
+      }),
+      redHeader: dw('Red Team Header', 1160, 650, 760, 72, {
+        backgroundColor: 'rgba(255, 255, 255, 0.96)',
+        color: '#141518',
+        fontSize: 30,
+        borderRadius: 0,
+        zIndex: 10,
+      }),
+      centerHub: dw('Center Timer & Logo', 760, 650, 400, 430, {
+        backgroundColor: 'rgba(88, 28, 135, 0.95)',
+        borderColor: 'rgba(255, 255, 255, 0.18)',
+        borderWidth: 1,
+        borderRadius: 0,
+        fontSize: 44,
+        zIndex: 11,
+      }),
+      bluePicks: dw('Blue Picks (5)', 0, 722, 760, 294, {
+        direction: 'row',
+        gap: 2,
+        fontSize: 18,
+        borderRadius: 0,
+        zIndex: 10,
+      }),
+      redPicks: dw('Red Picks (5)', 1160, 722, 760, 294, {
+        direction: 'row',
+        gap: 2,
+        fontSize: 18,
+        borderRadius: 0,
+        zIndex: 10,
+      }),
+      blueBans: dw('Blue Bans', 0, 1016, 760, 64, {
+        direction: 'row',
+        gap: 2,
+        backgroundColor: 'rgba(45, 212, 191, 0.16)',
+        fontSize: 13,
+        borderRadius: 0,
+        zIndex: 10,
+      }),
+      redBans: dw('Red Bans', 1160, 1016, 760, 64, {
+        direction: 'row',
+        gap: 2,
+        backgroundColor: 'rgba(45, 212, 191, 0.16)',
+        fontSize: 13,
+        borderRadius: 0,
+        zIndex: 10,
+      }),
+    },
+  },
+  {
+    id: 'side-vertical',
+    name: 'Kanan-Kiri (MLBB)',
+    description: '5 Pick vertikal di sisi kiri & kanan layar, tengah terbuka lebar',
+    widgets: {
+      draftBg: dw('Draft Backdrop', 0, 0, 1920, 1080, {
+        visible: false,
+        backgroundColor: 'rgba(11, 14, 22, 0.45)',
+        borderRadius: 0,
+        zIndex: 1,
+      }),
+      customFrame: dw('Custom Frame PNG', 0, 0, 1920, 1080, {
+        zIndex: 3,
+      }),
+      blueHeader: dw('Blue Team Header', 18, 18, 300, 64, {
+        backgroundColor: 'rgba(11, 14, 22, 0.92)',
+        borderColor: 'rgba(56, 189, 248, 0.5)',
+        borderWidth: 2,
+        borderRadius: 10,
+        fontSize: 24,
+        zIndex: 10,
+      }),
+      redHeader: dw('Red Team Header', 1602, 18, 300, 64, {
+        backgroundColor: 'rgba(11, 14, 22, 0.92)',
+        borderColor: 'rgba(244, 63, 94, 0.5)',
+        borderWidth: 2,
+        borderRadius: 10,
+        fontSize: 24,
+        zIndex: 10,
+      }),
+      centerHub: dw('Center Timer & Logo', 760, 18, 400, 88, {
+        backgroundColor: 'rgba(11, 14, 22, 0.92)',
+        borderColor: 'rgba(148, 163, 184, 0.3)',
+        borderWidth: 1,
+        borderRadius: 12,
+        fontSize: 32,
+        zIndex: 10,
+      }),
+      bluePicks: dw('Blue Picks (5)', 18, 96, 300, 860, {
+        direction: 'column',
+        gap: 10,
+        fontSize: 20,
+        zIndex: 10,
+      }),
+      redPicks: dw('Red Picks (5)', 1602, 96, 300, 860, {
+        direction: 'column',
+        gap: 10,
+        fontSize: 20,
+        zIndex: 10,
+      }),
+      blueBans: dw('Blue Bans', 18, 972, 540, 88, {
+        direction: 'row',
+        gap: 8,
+        backgroundColor: 'rgba(11, 14, 22, 0.88)',
+        borderColor: 'rgba(148, 163, 184, 0.25)',
+        borderWidth: 1,
+        borderRadius: 10,
+        fontSize: 12,
+        zIndex: 10,
+      }),
+      redBans: dw('Red Bans', 1362, 972, 540, 88, {
+        direction: 'row',
+        gap: 8,
+        backgroundColor: 'rgba(11, 14, 22, 0.88)',
+        borderColor: 'rgba(148, 163, 184, 0.25)',
+        borderWidth: 1,
+        borderRadius: 10,
+        fontSize: 12,
+        zIndex: 10,
+      }),
+    },
+  },
+];
+
+export const DRAFT_WIDGET_IDS: DraftWidgetId[] = Object.keys(
+  DRAFT_LAYOUT_TEMPLATES[0].widgets,
+) as DraftWidgetId[];
+
+export function getDraftTemplate(layoutType: DraftLayoutType): DraftLayoutTemplate {
+  return DRAFT_LAYOUT_TEMPLATES.find((t) => t.id === layoutType) ?? DRAFT_LAYOUT_TEMPLATES[0];
+}
+
 export interface DraftPreset {
   id: string;
   name: string;
-  style: Omit<DraftStyleConfig, 'customHeroImages'>;
+  style: Omit<DraftStyleConfig, 'customHeroImages' | 'widgets'>;
 }
 
 export const DRAFT_PRESETS: DraftPreset[] = [
@@ -390,6 +638,7 @@ export const DRAFT_PRESETS: DraftPreset[] = [
     name: 'MPL Dark Arena',
     style: {
       presetId: 'mpl-dark-arena',
+      layoutType: 'bans-top',
       fontFamily: "'Rajdhani', sans-serif",
       bgColor: '#0b0e16',
       bgOpacity: 0.94,
@@ -405,6 +654,7 @@ export const DRAFT_PRESETS: DraftPreset[] = [
       showBansInPostDraft: true,
       enableVoiceLines: true,
       voiceVolume: 0.8,
+      centerLogoUrl: '',
       draftFrameUrl: '',
       draftFrameOpacity: 1,
       draftFrameFit: 'fill',
@@ -419,6 +669,7 @@ export const DRAFT_PRESETS: DraftPreset[] = [
     name: 'M-Series Gold',
     style: {
       presetId: 'm-series-gold',
+      layoutType: 'bans-top',
       fontFamily: "'Barlow Condensed', sans-serif",
       bgColor: '#0c0a09',
       bgOpacity: 0.95,
@@ -434,6 +685,7 @@ export const DRAFT_PRESETS: DraftPreset[] = [
       showBansInPostDraft: true,
       enableVoiceLines: true,
       voiceVolume: 0.8,
+      centerLogoUrl: '',
       draftFrameUrl: '',
       draftFrameOpacity: 1,
       draftFrameFit: 'fill',
@@ -448,6 +700,7 @@ export const DRAFT_PRESETS: DraftPreset[] = [
     name: 'Cyber Neon',
     style: {
       presetId: 'cyber-neon',
+      layoutType: 'bans-top',
       fontFamily: "'Orbitron', sans-serif",
       bgColor: '#060814',
       bgOpacity: 0.95,
@@ -463,6 +716,7 @@ export const DRAFT_PRESETS: DraftPreset[] = [
       showBansInPostDraft: true,
       enableVoiceLines: true,
       voiceVolume: 0.8,
+      centerLogoUrl: '',
       draftFrameUrl: '',
       draftFrameOpacity: 1,
       draftFrameFit: 'fill',
@@ -477,6 +731,7 @@ export const DRAFT_PRESETS: DraftPreset[] = [
     name: 'Minimal Rounded',
     style: {
       presetId: 'minimal-rounded',
+      layoutType: 'bans-top',
       fontFamily: "'Plus Jakarta Sans', sans-serif",
       bgColor: '#111318',
       bgOpacity: 0.88,
@@ -492,6 +747,7 @@ export const DRAFT_PRESETS: DraftPreset[] = [
       showBansInPostDraft: true,
       enableVoiceLines: true,
       voiceVolume: 0.8,
+      centerLogoUrl: '',
       draftFrameUrl: '',
       draftFrameOpacity: 1,
       draftFrameFit: 'fill',
@@ -533,6 +789,7 @@ export const DEFAULT_DRAFT: DraftData = {
   style: {
     ...structuredClone(DRAFT_PRESETS[0].style),
     customHeroImages: {},
+    widgets: structuredClone(DRAFT_LAYOUT_TEMPLATES[0].widgets),
   },
 };
 
@@ -586,6 +843,19 @@ export function normalizeDraft(draft?: Partial<DraftData>): DraftData {
       ...DEFAULT_DRAFT.style,
       ...(draft.style ?? {}),
       customHeroImages: { ...(draft.style?.customHeroImages ?? {}) },
+      widgets: (() => {
+        const base = structuredClone(
+          getDraftTemplate(draft.style?.layoutType ?? 'bans-top').widgets,
+        );
+        const incoming = draft.style?.widgets;
+        if (!incoming) return base;
+        for (const id of DRAFT_WIDGET_IDS) {
+          if (incoming[id]) {
+            base[id] = { ...base[id], ...incoming[id] };
+          }
+        }
+        return base;
+      })(),
     },
   };
 }
