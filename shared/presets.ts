@@ -78,6 +78,9 @@ export const PRESET_THEMES: ThemeConfig[] = [
         borderRadius: 12,
         zIndex: 1,
       }),
+      customFrame: w('Custom Frame PNG', 260, 0, 1400, 140, {
+        zIndex: 3,
+      }),
       tournamentBadge: w('Tournament Badge', 820, 86, 280, 26, {
         fontSize: 14,
         fontWeight: 700,
@@ -189,6 +192,9 @@ export const PRESET_THEMES: ThemeConfig[] = [
         borderRadius: 999,
         zIndex: 1,
       }),
+      customFrame: w('Custom Frame PNG', 440, 0, 1040, 120, {
+        zIndex: 3,
+      }),
       tournamentBadge: w('Tournament Badge', 840, 78, 240, 22, {
         visible: false,
         fontSize: 12,
@@ -263,6 +269,9 @@ export const PRESET_THEMES: ThemeConfig[] = [
         borderWidth: 2,
         borderRadius: 4,
         zIndex: 1,
+      }),
+      customFrame: w('Custom Frame PNG', 240, 0, 1440, 140, {
+        zIndex: 3,
       }),
       tournamentBadge: w('Tournament Badge', 800, 90, 320, 26, {
         fontSize: 12,
@@ -343,6 +352,17 @@ export const PRESET_THEMES: ThemeConfig[] = [
 ];
 
 export const WIDGET_IDS: WidgetId[] = Object.keys(PRESET_THEMES[0].widgets) as WidgetId[];
+
+export function normalizeTheme(theme: ThemeConfig): ThemeConfig {
+  const defaults = PRESET_THEMES[0].widgets;
+  const merged = { ...theme.widgets };
+  for (const id of WIDGET_IDS) {
+    if (!merged[id]) {
+      merged[id] = structuredClone(defaults[id]);
+    }
+  }
+  return { ...theme, widgets: merged };
+}
 
 export function createDefaultState(): OverlayState {
   return {

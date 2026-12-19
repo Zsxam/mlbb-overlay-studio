@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createDefaultState } from '@shared/presets';
+import { createDefaultState, normalizeTheme } from '@shared/presets';
 import type { ClientMessage, MatchData, OverlayState, ServerMessage, ThemeConfig } from '@shared/types';
 
 const STORAGE_KEY = 'mlbb-overlay-studio:state:v1';
@@ -10,7 +10,9 @@ function loadLocalFallback(): OverlayState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as OverlayState;
-      if (parsed?.match && parsed?.theme?.widgets) return parsed;
+      if (parsed?.match && parsed?.theme?.widgets) {
+        return { ...parsed, theme: normalizeTheme(parsed.theme) };
+      }
     }
   } catch {
     // ignore storage errors
@@ -58,9 +60,13 @@ export function useOverlayStore() {
           try {
             const msg = JSON.parse(evt.data) as ServerMessage;
             if (msg.type === 'state:sync') {
-              setState(msg.payload);
+              const normalized: OverlayState = {
+                ...msg.payload,
+                theme: normalizeTheme(msg.payload.theme),
+              };
+              setState(normalized);
               try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(msg.payload));
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
               } catch {
                 // ignore quota
               }
@@ -85,12 +91,16 @@ export function useOverlayStore() {
       }
     };
 
-    connect();
+    const initialTimer = setTimeout(connect, 50);
 
     return () => {
       disposed = true;
+      clearTimeout(initialTimer);
       if (retryRef.current) clearTimeout(retryRef.current);
-      wsRef.current?.close();
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        wsRef.current.close();
+      }
+      wsRef.current = null;
       bcRef.current?.close();
     };
   }, []);

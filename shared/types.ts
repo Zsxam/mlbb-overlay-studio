@@ -23,6 +23,7 @@ export interface MatchData {
 
 export type WidgetId =
   | 'scoreboardBg'
+  | 'customFrame'
   | 'tournamentBadge'
   | 'blueLogo'
   | 'blueName'

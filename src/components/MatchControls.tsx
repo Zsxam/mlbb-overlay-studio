@@ -1,12 +1,5 @@
 import React from 'react';
-import {
-  ArrowLeftRight,
-  Pause,
-  Play,
-  RotateCcw,
-  Trash2,
-  Upload,
-} from 'lucide-react';
+import { ArrowLeftRight, Pause, Play, RotateCcw, Trash2, Upload } from 'lucide-react';
 import type { MatchData, TeamData } from '@shared/types';
 
 interface MatchControlsProps {
@@ -36,23 +29,25 @@ const Stepper: React.FC<{
   label: string;
   value: number;
   onChange: (next: number) => void;
-  accent?: string;
-}> = ({ label, value, onChange, accent = 'text-slate-100' }) => (
-  <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5 flex items-center justify-between gap-2">
-    <span className="text-xs font-medium text-slate-400 uppercase tracking-wider">{label}</span>
+  valueClass?: string;
+}> = ({ label, value, onChange, valueClass = 'text-[var(--text-primary)]' }) => (
+  <div className="bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+    <span className="text-xs font-semibold text-[var(--text-muted)]">{label}</span>
     <div className="flex items-center gap-1.5">
       <button
         type="button"
         onClick={() => onChange(Math.max(0, value - 1))}
-        className="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition cursor-pointer"
+        className="studio-focus w-8 h-8 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] active:scale-95 text-[var(--text-primary)] font-bold text-sm transition cursor-pointer"
       >
         −
       </button>
-      <span className={`w-8 text-center font-bold tabular-nums text-base ${accent}`}>{value}</span>
+      <span className={`w-9 text-center font-bold font-mono-data text-base ${valueClass}`}>
+        {value}
+      </span>
       <button
         type="button"
         onClick={() => onChange(value + 1)}
-        className="w-7 h-7 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition cursor-pointer"
+        className="studio-focus w-8 h-8 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] active:scale-95 text-[var(--text-primary)] font-bold text-sm transition cursor-pointer"
       >
         +
       </button>
@@ -113,45 +108,65 @@ export const MatchControls: React.FC<MatchControlsProps> = ({
     });
   };
 
-  const renderTeamCard = (side: 'blueTeam' | 'redTeam', title: string, accentBorder: string, accentText: string) => {
+  const renderTeamPanel = (
+    side: 'blueTeam' | 'redTeam',
+    title: string,
+    badgeBg: string,
+    badgeText: string,
+    dotColor: string,
+  ) => {
     const team = match[side];
     return (
-      <div className={`rounded-xl bg-slate-900/60 border ${accentBorder} p-4 space-y-3`}>
-        <div className="flex items-center justify-between gap-2">
-          <span className={`text-xs font-bold uppercase tracking-widest ${accentText}`}>{title}</span>
-          <label className="inline-flex items-center gap-1.5 text-xs text-slate-400">
-            Accent
+      <section className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 space-y-3.5">
+        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
+          <span
+            className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-md text-xs font-bold ${badgeBg} ${badgeText}`}
+          >
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: dotColor }} />
+            {title}
+          </span>
+
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-muted)]">
+            Team Color
             <input
               type="color"
               value={team.color}
               onChange={(e) => updateTeam(side, { color: e.target.value })}
-              className="w-6 h-6 rounded cursor-pointer bg-transparent border-0"
+              className="w-6 h-6 rounded cursor-pointer bg-transparent border border-[var(--border-subtle)]"
             />
           </label>
         </div>
 
-        <div className="grid grid-cols-12 gap-2">
-          <div className="col-span-5">
-            <label className="block text-[11px] text-slate-400 mb-1">Short Tag</label>
+        <div className="grid grid-cols-12 gap-2.5">
+          <div className="col-span-4">
+            <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
+              Team Tag
+            </label>
             <input
               type="text"
               value={team.shortName}
               onChange={(e) => updateTeam(side, { shortName: e.target.value })}
-              className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-sm font-semibold text-white focus:outline-none focus:border-sky-500"
+              className="studio-focus w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] text-sm font-bold text-[var(--text-primary)]"
               placeholder="ONIC"
             />
           </div>
-          <div className="col-span-7">
-            <label className="block text-[11px] text-slate-400 mb-1">Logo (Upload / URL)</label>
+
+          <div className="col-span-8">
+            <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
+              Logo (Upload / URL)
+            </label>
             <div className="flex gap-1.5">
               <input
                 type="text"
                 value={team.logoUrl}
                 onChange={(e) => updateTeam(side, { logoUrl: e.target.value })}
-                className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-sky-500"
+                className="studio-focus w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]"
                 placeholder="https://... or upload"
               />
-              <label className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer flex items-center justify-center shrink-0">
+              <label
+                title="Upload logo image"
+                className="studio-focus px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[var(--text-primary)] cursor-pointer flex items-center justify-center shrink-0 transition"
+              >
                 <Upload size={14} />
                 <input
                   type="file"
@@ -170,7 +185,7 @@ export const MatchControls: React.FC<MatchControlsProps> = ({
                 <button
                   type="button"
                   onClick={() => updateTeam(side, { logoUrl: '' })}
-                  className="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-slate-400 hover:text-rose-300 cursor-pointer"
+                  className="studio-focus px-2 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[#FEE2E2] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[#DC2626] cursor-pointer transition"
                   title="Clear logo"
                 >
                   <Trash2 size={14} />
@@ -180,17 +195,17 @@ export const MatchControls: React.FC<MatchControlsProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2.5">
           <Stepper
             label="Kills"
             value={team.kills}
-            accent={accentText}
+            valueClass={badgeText}
             onChange={(kills) => updateTeam(side, { kills })}
           />
           <Stepper
             label="Series"
             value={team.seriesScore}
-            accent={accentText}
+            valueClass={badgeText}
             onChange={(seriesScore) => updateTeam(side, { seriesScore })}
           />
           <Stepper
@@ -201,87 +216,90 @@ export const MatchControls: React.FC<MatchControlsProps> = ({
           <Stepper
             label="Lords"
             value={team.lords}
-            accent="text-purple-400"
             onChange={(lords) => updateTeam(side, { lords })}
           />
         </div>
 
-        <div className="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5 flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-amber-400 uppercase tracking-wider">Gold</span>
+        <div className="bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-[var(--text-muted)]">Total Gold</span>
           <div className="flex items-center gap-1.5">
             <input
               type="text"
               value={team.gold}
               onChange={(e) => updateTeam(side, { gold: e.target.value })}
-              className="w-20 px-2 py-1 rounded bg-slate-950 border border-slate-800 text-center text-sm font-bold text-amber-300 tabular-nums"
+              className="studio-focus w-20 px-2 py-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center text-sm font-bold text-[#9A6700] font-mono-data"
             />
             <button
               type="button"
-              onClick={() => updateTeam(side, { gold: formatGoldValue(parseGoldValue(team.gold) + 0.5) })}
-              className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-300 cursor-pointer"
+              onClick={() =>
+                updateTeam(side, { gold: formatGoldValue(parseGoldValue(team.gold) + 0.5) })
+              }
+              className="studio-focus px-2.5 py-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] active:scale-95 text-xs font-semibold text-[var(--text-primary)] font-mono-data cursor-pointer transition"
             >
               +0.5k
             </button>
             <button
               type="button"
-              onClick={() => updateTeam(side, { gold: formatGoldValue(parseGoldValue(team.gold) + 1) })}
-              className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-300 cursor-pointer"
+              onClick={() =>
+                updateTeam(side, { gold: formatGoldValue(parseGoldValue(team.gold) + 1) })
+              }
+              className="studio-focus px-2.5 py-1.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] active:scale-95 text-xs font-semibold text-[var(--text-primary)] font-mono-data cursor-pointer transition"
             >
               +1k
             </button>
           </div>
         </div>
-      </div>
+      </section>
     );
   };
 
   return (
     <div className="space-y-4">
-      {/* Match Meta & Timer Bar */}
-      <div className="rounded-xl bg-slate-900/60 border border-slate-800 p-4 flex flex-wrap items-end justify-between gap-4">
+      {/* Match Meta & Timer Console */}
+      <section className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 flex flex-wrap items-end justify-between gap-4">
         <div className="flex-1 min-w-[220px]">
-          <label className="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
+          <label className="block text-[11px] font-semibold text-[var(--text-muted)] mb-1">
             Tournament / Match Badge
           </label>
           <input
             type="text"
             value={match.tournamentTitle}
             onChange={(e) => onUpdate({ tournamentTitle: e.target.value })}
-            className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-sky-500"
+            className="studio-focus w-full px-3 py-2 rounded-lg bg-[var(--bg-base)] border border-[var(--border-subtle)] text-sm font-medium text-[var(--text-primary)]"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={handleToggleTimer}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold transition cursor-pointer ${
+            className={`studio-focus inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition active:scale-95 cursor-pointer ${
               match.timerRunning
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30'
-                : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30'
+                ? 'bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white'
+                : 'bg-[#141518] hover:bg-[#272930] text-white'
             }`}
           >
-            {match.timerRunning ? <Pause size={15} /> : <Play size={15} />}
+            {match.timerRunning ? <Pause size={14} /> : <Play size={14} />}
             {match.timerRunning ? 'Pause Timer' : 'Start Timer'}
           </button>
           <button
             type="button"
             onClick={() => handleAdjustTimer(-10)}
-            className="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 cursor-pointer"
+            className="studio-focus px-2.5 py-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] font-mono-data cursor-pointer"
           >
             -10s
           </button>
           <button
             type="button"
             onClick={() => handleAdjustTimer(10)}
-            className="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 cursor-pointer"
+            className="studio-focus px-2.5 py-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] font-mono-data cursor-pointer"
           >
             +10s
           </button>
           <button
             type="button"
             onClick={handleResetTimer}
-            className="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 cursor-pointer"
+            className="studio-focus px-2.5 py-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)] font-mono-data cursor-pointer"
             title="Reset Timer to 00:00"
           >
             00:00
@@ -292,7 +310,7 @@ export const MatchControls: React.FC<MatchControlsProps> = ({
           <button
             type="button"
             onClick={handleSwapSides}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 cursor-pointer"
+            className="studio-focus inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer transition"
           >
             <ArrowLeftRight size={14} />
             Swap Sides
@@ -300,18 +318,30 @@ export const MatchControls: React.FC<MatchControlsProps> = ({
           <button
             type="button"
             onClick={handleResetGameStats}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-rose-950 text-xs font-semibold text-slate-300 hover:text-rose-300 cursor-pointer"
+            className="studio-focus inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--bg-surface)] hover:bg-[#FEE2E2] border border-[var(--border-subtle)] hover:border-[#FCA5A5] text-xs font-semibold text-[var(--text-secondary)] hover:text-[#DC2626] cursor-pointer transition"
           >
             <RotateCcw size={14} />
             Next Game
           </button>
         </div>
-      </div>
+      </section>
 
-      {/* Team Cards */}
+      {/* Blue Side & Red Side Controls */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {renderTeamCard('blueTeam', 'Blue Side (Left)', 'border-sky-500/30', 'text-sky-400')}
-        {renderTeamCard('redTeam', 'Red Side (Right)', 'border-rose-500/30', 'text-rose-400')}
+        {renderTeamPanel(
+          'blueTeam',
+          'Blue Side (Left)',
+          'bg-[var(--team-blue-soft)]',
+          'text-[var(--team-blue)]',
+          '#2563eb',
+        )}
+        {renderTeamPanel(
+          'redTeam',
+          'Red Side (Right)',
+          'bg-[var(--team-red-soft)]',
+          'text-[var(--team-red)]',
+          '#dc2626',
+        )}
       </div>
     </div>
   );

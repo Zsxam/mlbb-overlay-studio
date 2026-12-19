@@ -6,7 +6,7 @@
   "description": "Lightweight, real-time, and visually customizable esports broadcast overlay studio for Mobile Legends: Bang Bang (OBS Browser Source).",
   "scripts": {
     "dev": "concurrently -n server,client -c cyan,magenta \"npm run dev:server\" \"npm run dev:client\"",
-    "dev:server": "tsx watch server/index.ts",
+    "dev:server": "node --watch --import tsx server/index.ts",
     "dev:client": "vite",
     "build": "vite build",
     "start": "tsx server/index.ts",

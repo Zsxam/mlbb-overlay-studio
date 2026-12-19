@@ -1,5 +1,27 @@
 @import "tailwindcss";
 
+:root {
+  --bg-base: #f4f3ef;
+  --bg-surface: #ffffff;
+  --bg-elevated: #eceae3;
+  --bg-hover: #e3e0d7;
+  --border-subtle: #dad7ce;
+  --border-strong: #c2beb2;
+  --text-primary: #141518;
+  --text-secondary: #3f424a;
+  --text-muted: #646770;
+  --accent-primary: #d94826;
+  --accent-hover: #bd3b1d;
+  --accent-soft: #fcece8;
+  --status-live: #15803d;
+  --status-live-bg: #e8f5ec;
+  --team-blue: #2563eb;
+  --team-blue-soft: #eff6ff;
+  --team-red: #dc2626;
+  --team-red-soft: #fef2f2;
+  --monitor-bezel: #16171a;
+}
+
 @layer base {
   html,
   body,
@@ -8,27 +30,63 @@
     padding: 0;
     width: 100%;
     height: 100%;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
 
   body.studio-ui {
-    background-color: #090d16;
-    color: #e2e8f0;
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    caret-color: var(--accent-primary);
+  }
+
+  body.studio-ui ::selection {
+    background-color: var(--accent-soft);
+    color: var(--accent-primary);
   }
 
   body.obs-overlay {
     background: transparent !important;
     overflow: hidden;
   }
+
+  body.studio-ui ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  body.studio-ui ::-webkit-scrollbar-track {
+    background: var(--bg-base);
+  }
+
+  body.studio-ui ::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+    border: 2px solid var(--bg-base);
+  }
+
+  body.studio-ui ::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+  }
 }
 
-.checkerboard-bg {
-  background-color: #0f172a;
+.font-mono-data {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.monitor-checkerboard {
+  background-color: #16171a;
   background-image:
-    linear-gradient(45deg, rgba(148, 163, 184, 0.08) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(148, 163, 184, 0.08) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.08) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.08) 75%);
+    linear-gradient(45deg, rgba(255, 255, 255, 0.045) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.045) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.045) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.045) 75%);
   background-size: 20px 20px;
   background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+}
+
+.studio-focus:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
 }

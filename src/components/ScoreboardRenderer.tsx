@@ -9,7 +9,9 @@ interface ScoreboardRendererProps {
   editable?: boolean;
   selectedWidget?: WidgetId | null;
   onSelectWidget?: (id: WidgetId) => void;
+  onTransformStart?: () => void;
   onMoveWidget?: (id: WidgetId, x: number, y: number) => void;
+  onResizeWidget?: (id: WidgetId, width: number, height: number) => void;
   showGrid?: boolean;
 }
 
@@ -26,18 +28,23 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
   editable = false,
   selectedWidget = null,
   onSelectWidget,
+  onTransformStart,
   onMoveWidget,
+  onResizeWidget,
   showGrid = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [displaySeconds, setDisplaySeconds] = useState(match.timerSeconds);
   const dragRef = useRef<{
+    mode: 'move' | 'resize';
     id: WidgetId;
     startClientX: number;
     startClientY: number;
     origX: number;
     origY: number;
+    origW: number;
+    origH: number;
   } | null>(null);
 
   useEffect(() => {
@@ -71,12 +78,18 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
     if (!editable) return;
     const handlePointerMove = (e: PointerEvent) => {
       const drag = dragRef.current;
-      if (!drag || !onMoveWidget) return;
+      if (!drag) return;
       const dx = Math.round((e.clientX - drag.startClientX) / scale);
       const dy = Math.round((e.clientY - drag.startClientY) / scale);
-      const nextX = Math.max(0, Math.min(CANVAS_WIDTH - 20, drag.origX + dx));
-      const nextY = Math.max(0, Math.min(CANVAS_HEIGHT - 20, drag.origY + dy));
-      onMoveWidget(drag.id, nextX, nextY);
+      if (drag.mode === 'move' && onMoveWidget) {
+        const nextX = Math.max(-drag.origW + 20, Math.min(CANVAS_WIDTH - 20, drag.origX + dx));
+        const nextY = Math.max(-drag.origH + 20, Math.min(CANVAS_HEIGHT - 20, drag.origY + dy));
+        onMoveWidget(drag.id, nextX, nextY);
+      } else if (drag.mode === 'resize' && onResizeWidget) {
+        const nextW = Math.max(24, Math.min(CANVAS_WIDTH, drag.origW + dx));
+        const nextH = Math.max(20, Math.min(CANVAS_HEIGHT, drag.origH + dy));
+        onResizeWidget(drag.id, nextW, nextH);
+      }
     };
     const handlePointerUp = () => {
       dragRef.current = null;
@@ -87,7 +100,7 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
     };
-  }, [editable, onMoveWidget, scale]);
+  }, [editable, onMoveWidget, onResizeWidget, scale]);
 
   const renderWidgetContent = (id: WidgetId, style: WidgetStyle) => {
     const iconSize = Math.max(14, Math.round(style.fontSize * 0.85));
@@ -95,6 +108,14 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
     switch (id) {
       case 'scoreboardBg':
         return null;
+      case 'customFrame':
+        return theme.frameImageUrl ? (
+          <img
+            src={theme.frameImageUrl}
+            alt="Custom Overlay Frame"
+            className="w-full h-full object-fill pointer-events-none select-none"
+          />
+        ) : null;
       case 'tournamentBadge':
         return <span className="tracking-wider uppercase truncate px-2">{match.tournamentTitle}</span>;
       case 'blueLogo':
@@ -210,18 +231,10 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
           />
         )}
 
-        {theme.frameImageUrl && (
-          <img
-            src={theme.frameImageUrl}
-            alt="Custom Overlay Frame"
-            className="absolute inset-0 w-full h-full object-contain pointer-events-none"
-            style={{ zIndex: 2 }}
-          />
-        )}
-
         {WIDGET_IDS.map((id) => {
           const w = theme.widgets[id];
           if (!w || !w.visible) return null;
+          if (id === 'customFrame' && !theme.frameImageUrl) return null;
 
           const isSelected = editable && selectedWidget === id;
           const justify =
@@ -235,12 +248,16 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
                 if (!editable) return;
                 e.stopPropagation();
                 onSelectWidget?.(id);
+                onTransformStart?.();
                 dragRef.current = {
+                  mode: 'move',
                   id,
                   startClientX: e.clientX,
                   startClientY: e.clientY,
                   origX: w.x,
                   origY: w.y,
+                  origW: w.width,
+                  origH: w.height,
                 };
               }}
               className={`mlbb-widget mlbb-widget-${id} absolute flex items-center transition-colors duration-150 ${
@@ -255,7 +272,7 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
                 fontWeight: w.fontWeight,
                 color: w.color,
                 backgroundColor: w.backgroundColor,
-                borderColor: isSelected ? '#38bdf8' : w.borderColor,
+                borderColor: isSelected ? '#d94826' : w.borderColor,
                 borderWidth: isSelected ? Math.max(2, w.borderWidth) : w.borderWidth,
                 borderStyle: isSelected ? 'dashed' : w.borderWidth > 0 ? 'solid' : 'none',
                 borderRadius: w.borderRadius,
@@ -263,10 +280,41 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
                 textAlign: w.textAlign,
                 zIndex: w.zIndex,
                 opacity: w.opacity,
-                boxShadow: isSelected ? '0 0 0 3px rgba(56, 189, 248, 0.35)' : undefined,
+                boxShadow: isSelected ? '0 0 0 3px rgba(217, 72, 38, 0.35)' : undefined,
               }}
             >
               {renderWidgetContent(id, w)}
+              {isSelected && onResizeWidget && (
+                <div
+                  title="Drag to resize"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    onTransformStart?.();
+                    dragRef.current = {
+                      mode: 'resize',
+                      id,
+                      startClientX: e.clientX,
+                      startClientY: e.clientY,
+                      origX: w.x,
+                      origY: w.y,
+                      origW: w.width,
+                      origH: w.height,
+                    };
+                  }}
+                  style={{
+                    position: 'absolute',
+                    right: -8,
+                    bottom: -8,
+                    width: 16,
+                    height: 16,
+                    borderRadius: 4,
+                    backgroundColor: '#d94826',
+                    border: '2px solid #ffffff',
+                    cursor: 'nwse-resize',
+                    zIndex: 999,
+                  }}
+                />
+              )}
             </div>
           );
         })}

@@ -5,7 +5,7 @@ import { createNodeWebSocket } from '@hono/node-ws';
 import type { WSContext } from 'hono/ws';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createDefaultState } from '../shared/presets';
+import { createDefaultState, normalizeTheme } from '../shared/presets';
 import type { ClientMessage, OverlayState, ServerMessage } from '../shared/types';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -22,7 +22,7 @@ function loadState(): OverlayState {
       const raw = fs.readFileSync(STATE_FILE, 'utf-8');
       const parsed = JSON.parse(raw) as OverlayState;
       if (parsed?.match && parsed?.theme?.widgets) {
-        return parsed;
+        return { ...parsed, theme: normalizeTheme(parsed.theme) };
       }
     }
   } catch (err) {
