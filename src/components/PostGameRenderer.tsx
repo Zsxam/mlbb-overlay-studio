@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Coins, Crown, Shield, Swords, Trophy } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Coins, Crown, Shield, Swords, Trophy } from 'lucide-react';
 import { getHeroById, ROLE_COLORS } from '@shared/heroes';
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from '@shared/presets';
 import type {
@@ -16,6 +16,14 @@ interface PostGameRendererProps {
   draft: DraftData;
   postGame: PostGameData;
   heroMedia?: HeroMediaCatalog;
+}
+
+function parseGoldComparable(raw: string): number {
+  const c = (raw || '').trim().toLowerCase().replace(/,/g, '.');
+  const hasK = c.endsWith('k');
+  const n = Number.parseFloat(hasK ? c.slice(0, -1) : c);
+  if (!Number.isFinite(n)) return 0;
+  return hasK ? n * 1000 : n;
 }
 
 function hexWithOpacity(color: string, opacity: number): string {
@@ -393,6 +401,54 @@ export const PostGameRenderer: React.FC<PostGameRendererProps> = ({
     );
   };
 
+  const layout = style.layout || 'clean-table';
+  const blueGoldNum = parseGoldComparable(match.blueTeam.gold);
+  const redGoldNum = parseGoldComparable(match.redTeam.gold);
+
+  const renderObjectiveRow = (
+    leftVal: string | number,
+    rightVal: string | number,
+    leftNum: number,
+    rightNum: number,
+    icon: React.ReactNode,
+    label: string,
+  ) => {
+    const blueLeads = leftNum > rightNum;
+    const redLeads = rightNum > leftNum;
+    return (
+      <div className="grid grid-cols-11 items-center py-2.5 border-b border-white/10 last:border-b-0">
+        <div
+          className="col-span-4 text-right text-3xl font-black tabular-nums pr-2"
+          style={{ color: blueLeads ? blueColor : style.textColor || '#ffffff' }}
+        >
+          {leftVal}
+        </div>
+        <div className="col-span-3 flex flex-col items-center justify-center">
+          <div className="flex items-center gap-1.5">
+            <ChevronLeft
+              size={18}
+              style={{ color: blueLeads ? blueColor : 'rgba(255,255,255,0.14)' }}
+            />
+            <span className="text-amber-300">{icon}</span>
+            <ChevronRight
+              size={18}
+              style={{ color: redLeads ? redColor : 'rgba(255,255,255,0.14)' }}
+            />
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mt-0.5">
+            {label}
+          </span>
+        </div>
+        <div
+          className="col-span-4 text-left text-3xl font-black tabular-nums pl-2"
+          style={{ color: redLeads ? redColor : style.textColor || '#ffffff' }}
+        >
+          {rightVal}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div ref={containerRef} className="relative w-full h-full overflow-hidden select-none">
       {style.customCss ? <style>{style.customCss}</style> : null}
@@ -420,19 +476,18 @@ export const PostGameRenderer: React.FC<PostGameRendererProps> = ({
           />
         )}
 
-        {/* Top Match Result Header */}
+        {/* Top Match Result Header (Shared across all 3 templates) */}
         <div
-          className="mlbb-postgame-header relative z-10 rounded-2xl px-8 py-5 grid grid-cols-12 items-center gap-4"
+          className="mlbb-postgame-header relative z-10 rounded-2xl px-8 py-4 grid grid-cols-12 items-center gap-4"
           style={{
             backgroundColor: hexWithOpacity(style.cardColor || '#111827', 0.85),
             border: `${style.borderWidth}px solid ${style.borderColor}`,
           }}
         >
-          {/* Blue Team Result */}
           <div className="col-span-5 flex items-center justify-between gap-4">
             <div className="flex items-center gap-4 min-w-0">
               <div
-                className="w-18 h-18 rounded-xl flex items-center justify-center overflow-hidden shrink-0"
+                className="w-16 h-16 rounded-xl flex items-center justify-center overflow-hidden shrink-0"
                 style={{ backgroundColor: `${blueColor}22`, border: `2px solid ${blueColor}` }}
               >
                 {match.blueTeam.logoUrl ? (
@@ -461,7 +516,7 @@ export const PostGameRenderer: React.FC<PostGameRendererProps> = ({
                     {postGame.winner === 'blue' ? 'VICTORY' : 'DEFEAT'}
                   </span>
                 </div>
-                <div className="text-xs font-bold uppercase tracking-widest mt-1.5" style={{ color: blueColor }}>
+                <div className="text-xs font-bold uppercase tracking-widest mt-1" style={{ color: blueColor }}>
                   SERIES SCORE: {match.blueTeam.seriesScore}
                 </div>
               </div>
@@ -471,7 +526,6 @@ export const PostGameRenderer: React.FC<PostGameRendererProps> = ({
             </span>
           </div>
 
-          {/* Center Duration & Logo */}
           <div className="col-span-2 flex flex-col items-center justify-center text-center">
             {draft.style.centerLogoUrl ? (
               <img
@@ -486,11 +540,10 @@ export const PostGameRenderer: React.FC<PostGameRendererProps> = ({
             )}
             <div className="text-2xl font-black tabular-nums text-white">{postGame.duration}</div>
             <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
-              AFTER MATCH
+              POST-GAME STATS
             </div>
           </div>
 
-          {/* Red Team Result */}
           <div className="col-span-5 flex items-center justify-between gap-4">
             <span className="text-6xl font-black tabular-nums" style={{ color: redColor }}>
               {redTotalKills}
@@ -514,12 +567,12 @@ export const PostGameRenderer: React.FC<PostGameRendererProps> = ({
                     {match.redTeam.shortName}
                   </span>
                 </div>
-                <div className="text-xs font-bold uppercase tracking-widest mt-1.5" style={{ color: redColor }}>
+                <div className="text-xs font-bold uppercase tracking-widest mt-1" style={{ color: redColor }}>
                   SERIES SCORE: {match.redTeam.seriesScore}
                 </div>
               </div>
               <div
-                className="w-18 h-18 rounded-xl flex items-center justify-center overflow-hidden shrink-0"
+                className="w-16 h-16 rounded-xl flex items-center justify-center overflow-hidden shrink-0"
                 style={{ backgroundColor: `${redColor}22`, border: `2px solid ${redColor}` }}
               >
                 {match.redTeam.logoUrl ? (
@@ -534,58 +587,319 @@ export const PostGameRenderer: React.FC<PostGameRendererProps> = ({
           </div>
         </div>
 
-        {/* Optional Objectives Summary Strip */}
-        {style.showObjectives && (
-          <div
-            className="relative z-10 rounded-xl px-8 py-3 grid grid-cols-12 items-center text-lg font-extrabold tabular-nums"
-            style={{
-              backgroundColor: 'rgba(0,0,0,0.42)',
-              border: `1px solid ${style.borderColor}`,
-            }}
-          >
-            <div className="col-span-5 flex items-center justify-around">
-              <span className="inline-flex items-center gap-2 text-amber-300">
-                <Coins size={18} /> {match.blueTeam.gold}
-              </span>
-              <span className="inline-flex items-center gap-2 text-sky-300">
-                <Shield size={18} /> {match.blueTeam.turrets}
-              </span>
-              <span className="inline-flex items-center gap-2 text-teal-300">
-                <Swords size={18} /> {match.blueTeam.turtles}
-              </span>
-              <span className="inline-flex items-center gap-2 text-purple-300">
-                <Crown size={18} /> {match.blueTeam.lords}
-              </span>
+        {/* TEMPLATE 1: CLEAN TABLE (Centered Role Column + Bottom Objectives) */}
+        {layout === 'clean-table' && (
+          <>
+            <div
+              className="relative z-10 flex-1 rounded-2xl px-8 py-5 flex flex-col justify-between"
+              style={{
+                backgroundColor: hexWithOpacity(style.cardColor || '#111827', 0.78),
+                border: `1px solid ${style.borderColor}`,
+              }}
+            >
+              {/* Column Labels */}
+              <div className="grid grid-cols-12 items-center text-xs font-bold uppercase tracking-[0.2em] text-slate-400 pb-3 border-b border-white/10">
+                <div className="col-span-2">PLAYER</div>
+                <div className="col-span-1 text-center">KDA</div>
+                <div className="col-span-1 text-center">GOLD</div>
+                <div className="col-span-1 text-center">{style.showDamage ? 'DAMAGE' : ''}</div>
+                <div className="col-span-2 text-center">LANE</div>
+                <div className="col-span-1 text-center">{style.showDamage ? 'DAMAGE' : ''}</div>
+                <div className="col-span-1 text-center">GOLD</div>
+                <div className="col-span-1 text-center">KDA</div>
+                <div className="col-span-2 text-right">PLAYER</div>
+              </div>
+
+              {/* 5 Aligned Matchup Rows */}
+              <div className="flex-1 flex flex-col justify-around divide-y divide-white/10">
+                {postGame.bluePlayers.map((bp, idx) => {
+                  const rp = postGame.redPlayers[idx];
+                  const bHero = bp.heroId ? getHeroById(bp.heroId) : undefined;
+                  const rHero = rp.heroId ? getHeroById(rp.heroId) : undefined;
+                  const bImg = getPortrait(bp.heroId);
+                  const rImg = getPortrait(rp.heroId);
+                  const bMvp = postGame.mvpSide === 'blue' && postGame.mvpIndex === idx;
+                  const rMvp = postGame.mvpSide === 'red' && postGame.mvpIndex === idx;
+
+                  return (
+                    <div key={idx} className="mlbb-postgame-row grid grid-cols-12 items-center py-2.5 gap-2">
+                      {/* Blue Hero + Name */}
+                      <div className="col-span-2 flex items-center gap-3 min-w-0">
+                        <div
+                          className="w-16 h-16 rounded-lg overflow-hidden shrink-0"
+                          style={{ border: `2px solid ${bMvp ? mvpGold : blueColor}` }}
+                        >
+                          {bImg ? (
+                            <img
+                              src={bImg}
+                              alt={bHero?.name}
+                              className="w-full h-full object-cover"
+                              style={{ objectPosition: `center ${focusY}%` }}
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-slate-900 flex items-center justify-center font-black text-sky-400">
+                              {bHero?.name.slice(0, 2).toUpperCase() ?? '—'}
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className="text-xl font-black uppercase truncate"
+                              style={{ color: style.textColor || '#ffffff' }}
+                            >
+                              {bp.playerName}
+                            </span>
+                            {bMvp && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-black" style={{ backgroundColor: mvpGold, color: '#0b0e16' }}>
+                                MVP
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs font-bold uppercase tracking-wider text-slate-400 truncate">
+                            {bHero?.name ?? '—'}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Blue KDA / Gold / Damage */}
+                      <div className="col-span-1 text-center text-2xl font-black tabular-nums text-white">
+                        {bp.kills}/{bp.deaths}/{bp.assists}
+                      </div>
+                      <div className="col-span-1 text-center text-xl font-extrabold tabular-nums text-amber-300">
+                        {bp.gold}
+                      </div>
+                      <div className="col-span-1 text-center text-xl font-extrabold tabular-nums text-slate-200">
+                        {style.showDamage ? bp.damage || '—' : ''}
+                      </div>
+
+                      {/* Center Lane Badge */}
+                      <div className="col-span-2 flex items-center justify-center">
+                        <span
+                          className="px-3.5 py-1 rounded-md text-xs font-black uppercase tracking-widest"
+                          style={{
+                            backgroundColor: 'rgba(255,255,255,0.08)',
+                            color: mvpGold,
+                            border: `1px solid ${mvpGold}44`,
+                          }}
+                        >
+                          {bp.lane}
+                        </span>
+                      </div>
+
+                      {/* Red Damage / Gold / KDA */}
+                      <div className="col-span-1 text-center text-xl font-extrabold tabular-nums text-slate-200">
+                        {style.showDamage ? rp.damage || '—' : ''}
+                      </div>
+                      <div className="col-span-1 text-center text-xl font-extrabold tabular-nums text-amber-300">
+                        {rp.gold}
+                      </div>
+                      <div className="col-span-1 text-center text-2xl font-black tabular-nums text-white">
+                        {rp.kills}/{rp.deaths}/{rp.assists}
+                      </div>
+
+                      {/* Red Name + Hero */}
+                      <div className="col-span-2 flex items-center justify-end gap-3 min-w-0 text-right">
+                        <div className="min-w-0">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {rMvp && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-black" style={{ backgroundColor: mvpGold, color: '#0b0e16' }}>
+                                MVP
+                              </span>
+                            )}
+                            <span
+                              className="text-xl font-black uppercase truncate"
+                              style={{ color: style.textColor || '#ffffff' }}
+                            >
+                              {rp.playerName}
+                            </span>
+                          </div>
+                          <div className="text-xs font-bold uppercase tracking-wider text-slate-400 truncate">
+                            {rHero?.name ?? '—'}
+                          </div>
+                        </div>
+                        <div
+                          className="w-16 h-16 rounded-lg overflow-hidden shrink-0"
+                          style={{ border: `2px solid ${rMvp ? mvpGold : redColor}` }}
+                        >
+                          {rImg ? (
+                            <img
+                              src={rImg}
+                              alt={rHero?.name}
+                              className="w-full h-full object-cover"
+                              style={{ objectPosition: `center ${focusY}%` }}
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-slate-900 flex items-center justify-center font-black text-rose-400">
+                              {rHero?.name.slice(0, 2).toUpperCase() ?? '—'}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-            <div className="col-span-2 text-center text-xs font-bold uppercase tracking-[0.22em] text-slate-400">
-              GOLD • TURRET • TURTLE • LORD
+
+            {style.showObjectives && (
+              <div
+                className="relative z-10 rounded-xl px-8 py-3 flex items-center justify-between text-base font-extrabold uppercase tracking-wider tabular-nums"
+                style={{
+                  backgroundColor: 'rgba(0,0,0,0.48)',
+                  border: `1px solid ${style.borderColor}`,
+                }}
+              >
+                <div className="flex items-center gap-6 text-slate-200">
+                  <span>TURRETS <strong style={{ color: blueColor }}>{match.blueTeam.turrets}</strong></span>
+                  <span>•</span>
+                  <span>LORD <strong className="text-purple-300">{match.blueTeam.lords}</strong></span>
+                  <span>•</span>
+                  <span>TURTLE <strong className="text-teal-300">{match.blueTeam.turtles}</strong></span>
+                  <span>•</span>
+                  <span>GOLD <strong className="text-amber-300">{match.blueTeam.gold}</strong></span>
+                </div>
+                <div className="flex items-center gap-6 text-slate-200">
+                  <span>GOLD <strong className="text-amber-300">{match.redTeam.gold}</strong></span>
+                  <span>•</span>
+                  <span>TURTLE <strong className="text-teal-300">{match.redTeam.turtles}</strong></span>
+                  <span>•</span>
+                  <span>LORD <strong className="text-purple-300">{match.redTeam.lords}</strong></span>
+                  <span>•</span>
+                  <span>TURRETS <strong style={{ color: redColor }}>{match.redTeam.turrets}</strong></span>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* TEMPLATE 2: CENTER OBJECTIVES (5 Left | Vertical Objectives + Advantage Arrows | 5 Right) */}
+        {layout === 'center-objectives' && (
+          <div className="relative z-10 flex-1 grid grid-cols-12 gap-5 items-stretch">
+            <div className="col-span-4 flex flex-col justify-between gap-2.5">
+              {postGame.bluePlayers.map((p, i) => renderPlayerRow(p, i, 'blue'))}
             </div>
-            <div className="col-span-5 flex items-center justify-around">
-              <span className="inline-flex items-center gap-2 text-purple-300">
-                <Crown size={18} /> {match.redTeam.lords}
-              </span>
-              <span className="inline-flex items-center gap-2 text-teal-300">
-                <Swords size={18} /> {match.redTeam.turtles}
-              </span>
-              <span className="inline-flex items-center gap-2 text-rose-300">
-                <Shield size={18} /> {match.redTeam.turrets}
-              </span>
-              <span className="inline-flex items-center gap-2 text-amber-300">
-                <Coins size={18} /> {match.redTeam.gold}
-              </span>
+
+            <div
+              className="col-span-4 rounded-2xl px-6 py-6 flex flex-col justify-between"
+              style={{
+                backgroundColor: hexWithOpacity(style.cardColor || '#111827', 0.82),
+                border: `${style.borderWidth}px solid ${style.borderColor}`,
+              }}
+            >
+              <div className="text-center pb-3 border-b border-white/10">
+                <div className="text-xs font-bold uppercase tracking-[0.24em] text-slate-400">
+                  GAME TIME
+                </div>
+                <div
+                  className="text-5xl font-black tabular-nums leading-tight mt-1"
+                  style={{ color: style.textColor || '#ffffff' }}
+                >
+                  {postGame.duration}
+                </div>
+              </div>
+
+              <div className="flex-1 flex flex-col justify-center">
+                {renderObjectiveRow(
+                  match.blueTeam.gold,
+                  match.redTeam.gold,
+                  blueGoldNum,
+                  redGoldNum,
+                  <Coins size={20} />,
+                  'TOTAL GOLD',
+                )}
+                {renderObjectiveRow(
+                  match.blueTeam.turrets,
+                  match.redTeam.turrets,
+                  match.blueTeam.turrets,
+                  match.redTeam.turrets,
+                  <Shield size={20} />,
+                  'TURRETS',
+                )}
+                {renderObjectiveRow(
+                  match.blueTeam.turtles,
+                  match.redTeam.turtles,
+                  match.blueTeam.turtles,
+                  match.redTeam.turtles,
+                  <Swords size={20} />,
+                  'TURTLES',
+                )}
+                {renderObjectiveRow(
+                  match.blueTeam.lords,
+                  match.redTeam.lords,
+                  match.blueTeam.lords,
+                  match.redTeam.lords,
+                  <Crown size={20} />,
+                  'LORDS',
+                )}
+              </div>
+
+              <div className="text-center text-[11px] font-bold uppercase tracking-[0.22em] text-slate-400 pt-2">
+                {match.tournamentTitle}
+              </div>
+            </div>
+
+            <div className="col-span-4 flex flex-col justify-between gap-2.5">
+              {postGame.redPlayers.map((p, i) => renderPlayerRow(p, i, 'red'))}
             </div>
           </div>
         )}
 
-        {/* 5v5 Player Stats Grid */}
-        <div className="relative z-10 flex-1 grid grid-cols-2 gap-6 items-center">
-          <div className="flex flex-col gap-3">
-            {postGame.bluePlayers.map((p, i) => renderPlayerRow(p, i, 'blue'))}
-          </div>
-          <div className="flex flex-col gap-3">
-            {postGame.redPlayers.map((p, i) => renderPlayerRow(p, i, 'red'))}
-          </div>
-        </div>
+        {/* TEMPLATE 3: CLASSIC SPLIT (Original 2-Column 5v5 Cards + Top Objective Bar) */}
+        {layout === 'classic-grid' && (
+          <>
+            {style.showObjectives && (
+              <div
+                className="relative z-10 rounded-xl px-8 py-3 grid grid-cols-12 items-center text-lg font-extrabold tabular-nums"
+                style={{
+                  backgroundColor: 'rgba(0,0,0,0.42)',
+                  border: `1px solid ${style.borderColor}`,
+                }}
+              >
+                <div className="col-span-5 flex items-center justify-around">
+                  <span className="inline-flex items-center gap-2 text-amber-300">
+                    <Coins size={18} /> {match.blueTeam.gold}
+                  </span>
+                  <span className="inline-flex items-center gap-2 text-sky-300">
+                    <Shield size={18} /> {match.blueTeam.turrets}
+                  </span>
+                  <span className="inline-flex items-center gap-2 text-teal-300">
+                    <Swords size={18} /> {match.blueTeam.turtles}
+                  </span>
+                  <span className="inline-flex items-center gap-2 text-purple-300">
+                    <Crown size={18} /> {match.blueTeam.lords}
+                  </span>
+                </div>
+                <div className="col-span-2 text-center text-xs font-bold uppercase tracking-[0.22em] text-slate-400">
+                  GOLD • TURRET • TURTLE • LORD
+                </div>
+                <div className="col-span-5 flex items-center justify-around">
+                  <span className="inline-flex items-center gap-2 text-purple-300">
+                    <Crown size={18} /> {match.redTeam.lords}
+                  </span>
+                  <span className="inline-flex items-center gap-2 text-teal-300">
+                    <Swords size={18} /> {match.redTeam.turtles}
+                  </span>
+                  <span className="inline-flex items-center gap-2 text-rose-300">
+                    <Shield size={18} /> {match.redTeam.turrets}
+                  </span>
+                  <span className="inline-flex items-center gap-2 text-amber-300">
+                    <Coins size={18} /> {match.redTeam.gold}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="relative z-10 flex-1 grid grid-cols-2 gap-6 items-center">
+              <div className="flex flex-col gap-3">
+                {postGame.bluePlayers.map((p, i) => renderPlayerRow(p, i, 'blue'))}
+              </div>
+              <div className="flex flex-col gap-3">
+                {postGame.redPlayers.map((p, i) => renderPlayerRow(p, i, 'red'))}
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

@@ -210,8 +210,11 @@ export interface PostGamePlayerStats {
   rating: string;
 }
 
+export type PostGameLayoutType = 'clean-table' | 'center-objectives' | 'classic-grid';
+
 export interface PostGameStyleConfig {
   presetId: string;
+  layout: PostGameLayoutType;
   fontFamily: string;
   bgColor: string;
   bgOpacity: number;

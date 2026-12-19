@@ -44,7 +44,7 @@ import type {
 } from '@shared/types';
 
 const POST_DRAFT_LAYOUTS: { id: PostDraftLayoutType; name: string; desc: string }[] = [
-  { id: 'top-bottom', name: 'Top vs Bottom (MPL)', desc: '5 Blue atas, Banner VS tengah, 5 Red bawah' },
+  { id: 'top-bottom', name: 'Top vs Bottom', desc: '5 Blue atas, Banner VS tengah, 5 Red bawah' },
   { id: 'left-right-cam', name: 'Left-Right + Cam', desc: '5 kiri & 5 kanan, tengah transparan buat kamera/loading' },
   { id: 'lane-matchup', name: '5v5 Lane Matchup', desc: 'Kiri vs kanan sejajar per lane' },
 ];

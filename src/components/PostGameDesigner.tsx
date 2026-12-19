@@ -6,9 +6,16 @@ import type {
   HeroMediaCatalog,
   MatchData,
   PostGameData,
+  PostGameLayoutType,
   PostGameStyleConfig,
 } from '@shared/types';
 import { PostGameRenderer } from './PostGameRenderer';
+
+const AFTER_MATCH_LAYOUTS: { id: PostGameLayoutType; name: string }[] = [
+  { id: 'clean-table', name: 'Clean Table' },
+  { id: 'center-objectives', name: 'Center Objectives' },
+  { id: 'classic-grid', name: 'Classic Split' },
+];
 
 interface PostGameDesignerProps {
   previewView: 'stats' | 'mvp';
@@ -131,32 +138,26 @@ export const PostGameDesigner: React.FC<PostGameDesignerProps> = ({
       {/* Top Toolbar */}
       <div className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
-          {DRAFT_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() =>
-                updateStyle({
-                  presetId: preset.id,
-                  fontFamily: preset.style.fontFamily,
-                  bgColor: preset.style.bgColor,
-                  bgOpacity: preset.style.bgOpacity,
-                  cardColor: preset.style.cardColor,
-                  borderColor: preset.style.borderColor,
-                  borderWidth: preset.style.borderWidth,
-                  borderRadius: preset.style.borderRadius,
-                  textColor: preset.style.textColor,
-                })
-              }
-              className={`studio-focus px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                style.presetId === preset.id
-                  ? 'bg-[#141518] text-white'
-                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-              }`}
-            >
-              {preset.name}
-            </button>
-          ))}
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] px-1">
+            Layout:
+          </span>
+          {AFTER_MATCH_LAYOUTS.map((tpl) => {
+            const active = (style.layout || 'clean-table') === tpl.id;
+            return (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => updateStyle({ layout: tpl.id })}
+                className={`studio-focus px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  active
+                    ? 'bg-[#141518] text-white'
+                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+                }`}
+              >
+                {tpl.name}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -279,8 +280,36 @@ export const PostGameDesigner: React.FC<PostGameDesignerProps> = ({
         <div className="xl:col-span-4 space-y-4">
           <section className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-              Colors & Surface
+              Theme Presets & Colors
             </h3>
+            <div className="flex flex-wrap gap-1.5">
+              {DRAFT_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() =>
+                    updateStyle({
+                      presetId: preset.id,
+                      fontFamily: preset.style.fontFamily,
+                      bgColor: preset.style.bgColor,
+                      bgOpacity: preset.style.bgOpacity,
+                      cardColor: preset.style.cardColor,
+                      borderColor: preset.style.borderColor,
+                      borderWidth: preset.style.borderWidth,
+                      borderRadius: preset.style.borderRadius,
+                      textColor: preset.style.textColor,
+                    })
+                  }
+                  className={`studio-focus px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                    style.presetId === preset.id
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+                      : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+                  }`}
+                >
+                  {preset.name}
+                </button>
+              ))}
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <LockedHexInput
                 label="Main BG"

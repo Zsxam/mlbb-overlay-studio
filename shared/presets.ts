@@ -17,7 +17,7 @@ export const CANVAS_WIDTH = 1920;
 export const CANVAS_HEIGHT = 1080;
 
 export const DEFAULT_MATCH: MatchData = {
-  tournamentTitle: 'MPL SHOWMATCH • BO3',
+  tournamentTitle: 'GRAND FINAL • BO3',
   bestOf: 3,
   gameNumber: 1,
   timerSeconds: 608,
@@ -81,7 +81,7 @@ function w(
 export const PRESET_THEMES: ThemeConfig[] = [
   {
     id: 'mpl-esports-dark',
-    name: 'MPL Esports Dark',
+    name: 'Esports Dark',
     fontFamily: "'Rajdhani', sans-serif",
     showStatIcons: true,
     customCss: '',
@@ -422,7 +422,7 @@ export interface DraftLayoutTemplate {
 export const DRAFT_LAYOUT_TEMPLATES: DraftLayoutTemplate[] = [
   {
     id: 'bans-top',
-    name: 'Bans Atas (MPL)',
+    name: 'Bans Atas',
     description: 'Bans di atas, 5 Pick kiri & kanan, Timer di tengah',
     widgets: {
       draftBg: dw('Draft Backdrop', 0, 720, 1920, 360, {
@@ -479,7 +479,7 @@ export const DRAFT_LAYOUT_TEMPLATES: DraftLayoutTemplate[] = [
   },
   {
     id: 'bans-bottom',
-    name: 'Bans Bawah (Starvion)',
+    name: 'Bans Bawah',
     description: 'Header di atas, 5 Pick + Center Hub di tengah, Hero Ban di bawah',
     widgets: {
       draftBg: dw('Draft Backdrop', 0, 650, 1920, 430, {
@@ -548,7 +548,7 @@ export const DRAFT_LAYOUT_TEMPLATES: DraftLayoutTemplate[] = [
   },
   {
     id: 'side-vertical',
-    name: 'Kanan-Kiri (MLBB)',
+    name: 'Kanan-Kiri',
     description: '5 Pick vertikal di sisi kiri & kanan layar, tengah terbuka lebar',
     widgets: {
       draftBg: dw('Draft Backdrop', 0, 0, 1920, 1080, {
@@ -637,7 +637,7 @@ export interface DraftPreset {
 export const DRAFT_PRESETS: DraftPreset[] = [
   {
     id: 'mpl-dark-arena',
-    name: 'MPL Dark Arena',
+    name: 'Dark Arena',
     style: {
       presetId: 'mpl-dark-arena',
       layoutType: 'bans-top',
@@ -679,7 +679,7 @@ export const DRAFT_PRESETS: DraftPreset[] = [
   },
   {
     id: 'm-series-gold',
-    name: 'M-Series Gold',
+    name: 'Gold Prestige',
     style: {
       presetId: 'm-series-gold',
       layoutType: 'bans-top',
@@ -952,6 +952,7 @@ export const DEFAULT_POST_GAME: PostGameData = {
   ],
   style: {
     presetId: 'mpl-dark-arena',
+    layout: 'clean-table',
     fontFamily: "'Rajdhani', sans-serif",
     bgColor: '#0b0e16',
     bgOpacity: 0.95,
