@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createDefaultState, normalizeDraft, normalizeMatch, normalizeTheme } from '@shared/presets';
+import {
+  createDefaultState,
+  normalizeDraft,
+  normalizeMatch,
+  normalizePostGame,
+  normalizeTheme,
+} from '@shared/presets';
 import type {
   ClientMessage,
   DraftData,
   MatchData,
   OverlayState,
+  PostGameData,
   ServerMessage,
   ThemeConfig,
 } from '@shared/types';
@@ -23,6 +30,7 @@ function loadLocalFallback(): OverlayState {
           match: normalizeMatch(parsed.match),
           theme: normalizeTheme(parsed.theme),
           draft: normalizeDraft(parsed.draft),
+          postGame: normalizePostGame(parsed.postGame),
         };
       }
     }
@@ -77,6 +85,7 @@ export function useOverlayStore() {
                 match: normalizeMatch(msg.payload.match),
                 theme: normalizeTheme(msg.payload.theme),
                 draft: normalizeDraft(msg.payload.draft),
+                postGame: normalizePostGame(msg.payload.postGame),
               };
               setState(normalized);
               try {
@@ -178,6 +187,22 @@ export function useOverlayStore() {
     [syncOut],
   );
 
+  const updatePostGame = useCallback(
+    (patch: Partial<PostGameData>) => {
+      setState((prev) => {
+        const nextPostGame = normalizePostGame({ ...prev.postGame, ...patch });
+        const next: OverlayState = {
+          ...prev,
+          postGame: nextPostGame,
+          updatedAt: Date.now(),
+        };
+        syncOut(next, { type: 'postgame:update', payload: patch });
+        return next;
+      });
+    },
+    [syncOut],
+  );
+
   const resetAll = useCallback(() => {
     const fresh = createDefaultState();
     setState(fresh);
@@ -211,6 +236,7 @@ export function useOverlayStore() {
     updateMatch,
     updateTheme,
     updateDraft,
+    updatePostGame,
     resetAll,
     uploadImage,
   };

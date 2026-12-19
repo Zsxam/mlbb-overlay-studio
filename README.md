@@ -47,7 +47,7 @@ npm start
 - [x] Visual 1920×1080 Drag-and-Drop Layout Editor & Theme Presets
 - [x] JSON Layout Export / Import & Custom PNG Frame Upload
 - [x] Draft Pick & Ban Broadcast Overlay (6-Ban, 10-Ban & Global Ban)
-- [x] Auto-Synced Post-Draft Matchup Overlay
-- [ ] Post-Game Stats, MVP Spotlight & Live CSS Notifications
+- [x] Auto-Synced Post-Draft Matchup Overlay (Top-Bottom, Left-Right Cam, 5v5 Lane)
+- [x] After Match Stats Table & MVP Spotlight (`/overlay/postgame` & `/overlay/mvp`)
 - [ ] Optional Lightweight Screen-Region OCR Bridge
 - [ ] Single-Executable Desktop Release (`.exe`)

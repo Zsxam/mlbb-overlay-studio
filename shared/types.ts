@@ -197,10 +197,55 @@ export interface HeroMediaCatalog {
   voicelines: Record<string, string>;
 }
 
+export interface PostGamePlayerStats {
+  heroId: string;
+  playerName: string;
+  lane: LaneRole;
+  level: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+  gold: string;
+  damage: string;
+  rating: string;
+}
+
+export interface PostGameStyleConfig {
+  presetId: string;
+  fontFamily: string;
+  bgColor: string;
+  bgOpacity: number;
+  cardColor: string;
+  borderColor: string;
+  borderWidth: number;
+  borderRadius: number;
+  textColor: string;
+  mvpAccentColor: string;
+  heroFocusY: number;
+  showDamage: boolean;
+  showRating: boolean;
+  showObjectives: boolean;
+  frameUrl: string;
+  frameOpacity: number;
+  frameFit: 'cover' | 'contain' | 'fill';
+  customCss: string;
+}
+
+export interface PostGameData {
+  winner: 'blue' | 'red';
+  duration: string;
+  mvpSide: 'blue' | 'red';
+  mvpIndex: number;
+  bluePlayers: PostGamePlayerStats[];
+  redPlayers: PostGamePlayerStats[];
+  style: PostGameStyleConfig;
+}
+
 export interface OverlayState {
   match: MatchData;
   theme: ThemeConfig;
   draft: DraftData;
+  postGame: PostGameData;
   updatedAt: number;
 }
 
@@ -209,6 +254,7 @@ export type ClientMessage =
   | { type: 'match:update'; payload: Partial<MatchData> }
   | { type: 'theme:update'; payload: ThemeConfig }
   | { type: 'draft:update'; payload: Partial<DraftData> }
+  | { type: 'postgame:update'; payload: Partial<PostGameData> }
   | { type: 'state:reset' };
 
 export type ServerMessage =

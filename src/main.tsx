@@ -2,7 +2,9 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { ControlPanelPage } from '@/pages/ControlPanelPage';
 import { DraftOverlayPage } from '@/pages/DraftOverlayPage';
+import { MvpOverlayPage } from '@/pages/MvpOverlayPage';
 import { PostDraftOverlayPage } from '@/pages/PostDraftOverlayPage';
+import { PostGameOverlayPage } from '@/pages/PostGameOverlayPage';
 import { ScoreboardOverlayPage } from '@/pages/ScoreboardOverlayPage';
 import './index.css';
 
@@ -16,6 +18,12 @@ function App() {
   }
   if (pathname.startsWith('/overlay/postdraft')) {
     return <PostDraftOverlayPage />;
+  }
+  if (pathname.startsWith('/overlay/postgame')) {
+    return <PostGameOverlayPage />;
+  }
+  if (pathname.startsWith('/overlay/mvp')) {
+    return <MvpOverlayPage />;
   }
   return <ControlPanelPage />;
 }

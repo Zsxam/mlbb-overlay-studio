@@ -7,6 +7,7 @@ import type {
   DraftWidgetStyle,
   MatchData,
   OverlayState,
+  PostGameData,
   ThemeConfig,
   WidgetId,
   WidgetStyle,
@@ -930,11 +931,73 @@ export function normalizeDraft(draft?: Partial<DraftData>): DraftData {
   };
 }
 
+export const DEFAULT_POST_GAME: PostGameData = {
+  winner: 'blue',
+  duration: '14:32',
+  mvpSide: 'blue',
+  mvpIndex: 1,
+  bluePlayers: [
+    { heroId: 'arlott', playerName: 'Lutpiii', lane: 'EXP', level: 15, kills: 3, deaths: 2, assists: 7, gold: '10.8k', damage: '48.2k', rating: '8.9' },
+    { heroId: 'joy', playerName: 'Kairi', lane: 'Jungle', level: 15, kills: 7, deaths: 1, assists: 6, gold: '13.4k', damage: '74.6k', rating: '11.8' },
+    { heroId: 'valentina', playerName: 'Sanz', lane: 'Mid', level: 15, kills: 2, deaths: 2, assists: 10, gold: '10.1k', damage: '62.1k', rating: '9.6' },
+    { heroId: 'claude', playerName: 'CW', lane: 'Gold', level: 15, kills: 4, deaths: 1, assists: 5, gold: '13.9k', damage: '69.4k', rating: '10.2' },
+    { heroId: 'tigreal', playerName: 'Kiboy', lane: 'Roam', level: 13, kills: 0, deaths: 2, assists: 12, gold: '7.6k', damage: '21.0k', rating: '9.4' },
+  ],
+  redPlayers: [
+    { heroId: 'terizla', playerName: 'Dyrennn', lane: 'EXP', level: 14, kills: 1, deaths: 3, assists: 4, gold: '9.2k', damage: '39.5k', rating: '6.8' },
+    { heroId: 'nolan', playerName: 'Sutsujin', lane: 'Jungle', level: 15, kills: 4, deaths: 3, assists: 3, gold: '11.3k', damage: '54.2k', rating: '7.9' },
+    { heroId: 'pharsa', playerName: 'Rinz', lane: 'Mid', level: 14, kills: 2, deaths: 3, assists: 5, gold: '9.5k', damage: '58.0k', rating: '7.5' },
+    { heroId: 'beatrix', playerName: 'Skylar', lane: 'Gold', level: 15, kills: 1, deaths: 3, assists: 4, gold: '11.0k', damage: '52.8k', rating: '7.1' },
+    { heroId: 'khufra', playerName: 'Idok', lane: 'Roam', level: 12, kills: 0, deaths: 4, assists: 6, gold: '6.8k', damage: '18.4k', rating: '6.4' },
+  ],
+  style: {
+    presetId: 'mpl-dark-arena',
+    fontFamily: "'Rajdhani', sans-serif",
+    bgColor: '#0b0e16',
+    bgOpacity: 0.95,
+    cardColor: '#111827',
+    borderColor: '#334155',
+    borderWidth: 2,
+    borderRadius: 10,
+    textColor: '#ffffff',
+    mvpAccentColor: '#f59e0b',
+    heroFocusY: 20,
+    showDamage: true,
+    showRating: true,
+    showObjectives: true,
+    frameUrl: '',
+    frameOpacity: 1,
+    frameFit: 'cover',
+    customCss: '',
+  },
+};
+
+export function normalizePostGame(pg?: Partial<PostGameData>): PostGameData {
+  if (!pg) return structuredClone(DEFAULT_POST_GAME);
+  return {
+    ...structuredClone(DEFAULT_POST_GAME),
+    ...pg,
+    bluePlayers:
+      Array.isArray(pg.bluePlayers) && pg.bluePlayers.length === 5
+        ? pg.bluePlayers
+        : structuredClone(DEFAULT_POST_GAME.bluePlayers),
+    redPlayers:
+      Array.isArray(pg.redPlayers) && pg.redPlayers.length === 5
+        ? pg.redPlayers
+        : structuredClone(DEFAULT_POST_GAME.redPlayers),
+    style: {
+      ...DEFAULT_POST_GAME.style,
+      ...(pg.style ?? {}),
+    },
+  };
+}
+
 export function createDefaultState(): OverlayState {
   return {
     match: structuredClone(DEFAULT_MATCH),
     theme: structuredClone(PRESET_THEMES[0]),
     draft: structuredClone(DEFAULT_DRAFT),
+    postGame: structuredClone(DEFAULT_POST_GAME),
     updatedAt: Date.now(),
   };
 }

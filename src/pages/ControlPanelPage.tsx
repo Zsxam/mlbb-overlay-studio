@@ -18,6 +18,9 @@ import { DraftRenderer } from '@/components/DraftRenderer';
 import { LayoutEditor } from '@/components/LayoutEditor';
 import { MatchControls } from '@/components/MatchControls';
 import { PostDraftRenderer } from '@/components/PostDraftRenderer';
+import { PostGameControls } from '@/components/PostGameControls';
+import { PostGameDesigner } from '@/components/PostGameDesigner';
+import { PostGameRenderer } from '@/components/PostGameRenderer';
 import { ScoreboardRenderer } from '@/components/ScoreboardRenderer';
 import { useHeroMedia } from '@/hooks/useHeroMedia';
 import { useOverlayStore } from '@/hooks/useOverlayStore';
@@ -63,18 +66,27 @@ const SCENES: SceneMeta[] = [
     id: 'postgame',
     label: 'After Match',
     route: '/overlay/postgame',
-    ready: false,
+    ready: true,
     icon: <Trophy size={16} />,
     summary: 'Post-game stats table (KDA, Gold, Damage, Builds) & MVP spotlight.',
   },
 ];
 
 export const ControlPanelPage: React.FC = () => {
-  const { state, mode, updateMatch, updateTheme, updateDraft, resetAll, uploadImage } =
-    useOverlayStore();
+  const {
+    state,
+    mode,
+    updateMatch,
+    updateTheme,
+    updateDraft,
+    updatePostGame,
+    resetAll,
+    uploadImage,
+  } = useOverlayStore();
   const { media: heroMedia, bulkUpload: bulkUploadHeroMedia } = useHeroMedia();
   const [scene, setScene] = useState<SceneId>('scoreboard');
   const [tab, setTab] = useState<ScoreboardTab>('operator');
+  const [postGameView, setPostGameView] = useState<'stats' | 'mvp'>('stats');
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -83,7 +95,9 @@ export const ControlPanelPage: React.FC = () => {
   }, []);
 
   const activeScene = SCENES.find((s) => s.id === scene) ?? SCENES[0];
-  const overlayUrl = `${window.location.origin}${activeScene.route}`;
+  const activeRoute =
+    scene === 'postgame' && postGameView === 'mvp' ? '/overlay/mvp' : activeScene.route;
+  const overlayUrl = `${window.location.origin}${activeRoute}`;
 
   const handleCopyUrl = async () => {
     try {
@@ -189,34 +203,32 @@ export const ControlPanelPage: React.FC = () => {
                 {activeScene.label}
               </h2>
 
-              {(scene === 'scoreboard' || scene === 'draft' || scene === 'postdraft') && (
-                <div className="inline-flex p-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
-                  <button
-                    type="button"
-                    onClick={() => setTab('operator')}
-                    className={`studio-focus inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
-                      tab === 'operator'
-                        ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <Gamepad2 size={14} />
-                    {scene === 'postdraft' ? 'Preview' : 'Operator'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTab('designer')}
-                    className={`studio-focus inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
-                      tab === 'designer'
-                        ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <Paintbrush size={14} />
-                    Layout & Theme Designer
-                  </button>
-                </div>
-              )}
+              <div className="inline-flex p-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+                <button
+                  type="button"
+                  onClick={() => setTab('operator')}
+                  className={`studio-focus inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+                    tab === 'operator'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Gamepad2 size={14} />
+                  {scene === 'postdraft' ? 'Preview' : 'Operator'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('designer')}
+                  className={`studio-focus inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+                    tab === 'designer'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Paintbrush size={14} />
+                  Layout & Theme Designer
+                </button>
+              </div>
             </div>
 
             {/* OBS Browser Source Strip */}
@@ -241,7 +253,7 @@ export const ControlPanelPage: React.FC = () => {
                 </div>
 
                 <a
-                  href={activeScene.route}
+                  href={activeRoute}
                   target="_blank"
                   rel="noreferrer"
                   className="studio-focus inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--accent-primary)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold transition"
@@ -390,22 +402,64 @@ export const ControlPanelPage: React.FC = () => {
                 </section>
               </div>
             )
+          ) : tab === 'designer' ? (
+            <PostGameDesigner
+              previewView={postGameView}
+              onChangePreviewView={setPostGameView}
+              match={state.match}
+              draft={state.draft}
+              postGame={state.postGame}
+              heroMedia={heroMedia}
+              onUpdatePostGame={updatePostGame}
+              onUploadImage={uploadImage}
+            />
           ) : (
-            <section className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-8 max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-[var(--accent-soft)] text-[var(--accent-primary)] text-xs font-semibold mb-4">
-                {activeScene.icon}
-                Planned Scene Module
-              </div>
-              <h3 className="text-xl font-bold text-[var(--text-primary)] mb-2">
-                {activeScene.label}
-              </h3>
-              <p className="text-sm text-[var(--text-secondary)] leading-relaxed mb-5">
-                {activeScene.summary}
-              </p>
-              <div className="rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)] font-mono-data">
-                Target OBS Route: {overlayUrl}
-              </div>
-            </section>
+            <div className="space-y-4">
+              <section className="rounded-xl bg-[var(--monitor-bezel)] border border-[#2a2c32] p-2.5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1.5 pb-2 text-[11px] text-neutral-400">
+                  <span className="inline-flex items-center gap-2 font-mono-data uppercase tracking-wider">
+                    <span className="w-2 h-2 rounded-full bg-[var(--accent-primary)]" />
+                    PGM Output • {postGameView === 'stats' ? 'After Match Stats' : 'MVP Spotlight'}
+                  </span>
+                  <div className="inline-flex rounded-md bg-white/10 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setPostGameView('stats')}
+                      className={`px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
+                        postGameView === 'stats' ? 'bg-[var(--accent-primary)] text-white' : 'text-neutral-300'
+                      }`}
+                    >
+                      Stats Table
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPostGameView('mvp')}
+                      className={`px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
+                        postGameView === 'mvp' ? 'bg-[var(--accent-primary)] text-white' : 'text-neutral-300'
+                      }`}
+                    >
+                      MVP Spotlight
+                    </button>
+                  </div>
+                </div>
+                <div className="w-full aspect-video max-h-[360px] mx-auto rounded-lg overflow-hidden monitor-checkerboard border border-white/10">
+                  <PostGameRenderer
+                    view={postGameView}
+                    match={state.match}
+                    draft={state.draft}
+                    postGame={state.postGame}
+                    heroMedia={heroMedia}
+                  />
+                </div>
+              </section>
+
+              <PostGameControls
+                match={state.match}
+                draft={state.draft}
+                postGame={state.postGame}
+                onUpdatePostGame={updatePostGame}
+              />
+            </div>
           )}
         </main>
       </div>

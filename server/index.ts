@@ -6,7 +6,13 @@ import type { WSContext } from 'hono/ws';
 import fs from 'node:fs';
 import path from 'node:path';
 import { HERO_CATALOG } from '../shared/heroes';
-import { createDefaultState, normalizeDraft, normalizeMatch, normalizeTheme } from '../shared/presets';
+import {
+  createDefaultState,
+  normalizeDraft,
+  normalizeMatch,
+  normalizePostGame,
+  normalizeTheme,
+} from '../shared/presets';
 import type { ClientMessage, HeroMediaCatalog, OverlayState, ServerMessage } from '../shared/types';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -102,6 +108,7 @@ function loadState(): OverlayState {
           match: normalizeMatch(parsed.match),
           theme: normalizeTheme(parsed.theme),
           draft: normalizeDraft(parsed.draft),
+          postGame: normalizePostGame(parsed.postGame),
         };
       }
     }
@@ -173,6 +180,9 @@ app.put('/api/state', async (c) => {
     match: body.match ? { ...state.match, ...body.match } : state.match,
     theme: body.theme ?? state.theme,
     draft: body.draft ? normalizeDraft({ ...state.draft, ...body.draft }) : state.draft,
+    postGame: body.postGame
+      ? normalizePostGame({ ...state.postGame, ...body.postGame })
+      : state.postGame,
     updatedAt: Date.now(),
   };
   persistState();
@@ -238,6 +248,12 @@ app.get(
             draft: normalizeDraft({ ...state.draft, ...msg.payload }),
             updatedAt: Date.now(),
           };
+        } else if (msg.type === 'postgame:update') {
+          state = {
+            ...state,
+            postGame: normalizePostGame({ ...state.postGame, ...msg.payload }),
+            updatedAt: Date.now(),
+          };
         } else if (msg.type === 'state:update') {
           state = {
             match: msg.payload.match ? { ...state.match, ...msg.payload.match } : state.match,
@@ -245,6 +261,9 @@ app.get(
             draft: msg.payload.draft
               ? normalizeDraft({ ...state.draft, ...msg.payload.draft })
               : state.draft,
+            postGame: msg.payload.postGame
+              ? normalizePostGame({ ...state.postGame, ...msg.payload.postGame })
+              : state.postGame,
             updatedAt: Date.now(),
           };
         } else if (msg.type === 'state:reset') {
@@ -281,7 +300,9 @@ const server = serve({ fetch: app.fetch, port: PORT }, (info) => {
   console.log(`  Control Panel : http://localhost:${info.port}`);
   console.log(`  Scoreboard    : http://localhost:${info.port}/overlay/scoreboard`);
   console.log(`  Draft Pick    : http://localhost:${info.port}/overlay/draft`);
-  console.log(`  Post-Draft    : http://localhost:${info.port}/overlay/postdraft\n`);
+  console.log(`  Post-Draft    : http://localhost:${info.port}/overlay/postdraft`);
+  console.log(`  After Match   : http://localhost:${info.port}/overlay/postgame`);
+  console.log(`  MVP Spotlight : http://localhost:${info.port}/overlay/mvp\n`);
 });
 
 injectWebSocket(server);
