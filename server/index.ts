@@ -11,6 +11,7 @@ import {
   normalizeDraft,
   normalizeMatch,
   normalizePostGame,
+  normalizeSchedule,
   normalizeTheme,
 } from '../shared/presets';
 import type { ClientMessage, HeroMediaCatalog, OverlayState, ServerMessage } from '../shared/types';
@@ -109,6 +110,7 @@ function loadState(): OverlayState {
           theme: normalizeTheme(parsed.theme),
           draft: normalizeDraft(parsed.draft),
           postGame: normalizePostGame(parsed.postGame),
+          schedule: normalizeSchedule(parsed.schedule),
         };
       }
     }
@@ -183,6 +185,9 @@ app.put('/api/state', async (c) => {
     postGame: body.postGame
       ? normalizePostGame({ ...state.postGame, ...body.postGame })
       : state.postGame,
+    schedule: body.schedule
+      ? normalizeSchedule({ ...state.schedule, ...body.schedule })
+      : state.schedule,
     updatedAt: Date.now(),
   };
   persistState();
@@ -254,6 +259,12 @@ app.get(
             postGame: normalizePostGame({ ...state.postGame, ...msg.payload }),
             updatedAt: Date.now(),
           };
+        } else if (msg.type === 'schedule:update') {
+          state = {
+            ...state,
+            schedule: normalizeSchedule({ ...state.schedule, ...msg.payload }),
+            updatedAt: Date.now(),
+          };
         } else if (msg.type === 'state:update') {
           state = {
             match: msg.payload.match ? { ...state.match, ...msg.payload.match } : state.match,
@@ -264,6 +275,9 @@ app.get(
             postGame: msg.payload.postGame
               ? normalizePostGame({ ...state.postGame, ...msg.payload.postGame })
               : state.postGame,
+            schedule: msg.payload.schedule
+              ? normalizeSchedule({ ...state.schedule, ...msg.payload.schedule })
+              : state.schedule,
             updatedAt: Date.now(),
           };
         } else if (msg.type === 'state:reset') {
@@ -302,7 +316,8 @@ const server = serve({ fetch: app.fetch, port: PORT }, (info) => {
   console.log(`  Draft Pick    : http://localhost:${info.port}/overlay/draft`);
   console.log(`  Post-Draft    : http://localhost:${info.port}/overlay/postdraft`);
   console.log(`  After Match   : http://localhost:${info.port}/overlay/postgame`);
-  console.log(`  MVP Spotlight : http://localhost:${info.port}/overlay/mvp\n`);
+  console.log(`  MVP Spotlight : http://localhost:${info.port}/overlay/mvp`);
+  console.log(`  Schedule      : http://localhost:${info.port}/overlay/schedule\n`);
 });
 
 injectWebSocket(server);

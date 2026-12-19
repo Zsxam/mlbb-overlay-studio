@@ -8,6 +8,7 @@ import type {
   MatchData,
   OverlayState,
   PostGameData,
+  ScheduleData,
   ThemeConfig,
   WidgetId,
   WidgetStyle,
@@ -993,12 +994,37 @@ export function normalizePostGame(pg?: Partial<PostGameData>): PostGameData {
   };
 }
 
+export const DEFAULT_SCHEDULE: ScheduleData = {
+  title: 'TODAY MATCH SCHEDULE',
+  subtitle: 'PLAYOFFS • DAY 1',
+  bgColor: '#0b0e16',
+  bgOpacity: 0.94,
+  accentColor: '#d94826',
+  fontFamily: "'Rajdhani', sans-serif",
+  matches: [
+    { id: 'm1', time: '14:00 WIB', teamA: 'ONIC', teamB: 'RRQ', scoreA: 2, scoreB: 1, bo: 'BO3', status: 'finished' },
+    { id: 'm2', time: '16:30 WIB', teamA: 'EVOS', teamB: 'TLID', scoreA: 1, scoreB: 1, bo: 'BO3', status: 'live' },
+    { id: 'm3', time: '19:00 WIB', teamA: 'BTR', teamB: 'AE', scoreA: 0, scoreB: 0, bo: 'BO3', status: 'upcoming' },
+    { id: 'm4', time: '21:00 WIB', teamA: 'GEEK', teamB: 'DEWA', scoreA: 0, scoreB: 0, bo: 'BO5', status: 'upcoming' },
+  ],
+};
+
+export function normalizeSchedule(sc?: Partial<ScheduleData>): ScheduleData {
+  if (!sc) return structuredClone(DEFAULT_SCHEDULE);
+  return {
+    ...structuredClone(DEFAULT_SCHEDULE),
+    ...sc,
+    matches: Array.isArray(sc.matches) ? sc.matches : structuredClone(DEFAULT_SCHEDULE.matches),
+  };
+}
+
 export function createDefaultState(): OverlayState {
   return {
     match: structuredClone(DEFAULT_MATCH),
     theme: structuredClone(PRESET_THEMES[0]),
     draft: structuredClone(DEFAULT_DRAFT),
     postGame: structuredClone(DEFAULT_POST_GAME),
+    schedule: structuredClone(DEFAULT_SCHEDULE),
     updatedAt: Date.now(),
   };
 }

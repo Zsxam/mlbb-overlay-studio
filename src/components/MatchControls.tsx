@@ -1,6 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeftRight, Pause, Play, RotateCcw, Trash2, Upload } from 'lucide-react';
-import type { MatchData, TeamData } from '@shared/types';
+import {
+  ArrowLeftRight,
+  Flame,
+  Keyboard,
+  Pause,
+  Play,
+  RotateCcw,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import type { MatchData, NotificationType, TeamData } from '@shared/types';
 
 interface MatchControlsProps {
   match: MatchData;
@@ -140,11 +149,72 @@ export const MatchControls: React.FC<MatchControlsProps> = ({
   onUpdate,
   onUploadImage,
 }) => {
+  const [hotkeysEnabled, setHotkeysEnabled] = useState(true);
+  const [notifSide, setNotifSide] = useState<'blue' | 'red'>('blue');
+
   const updateTeam = (side: 'blueTeam' | 'redTeam', patch: Partial<TeamData>) => {
     onUpdate({
       [side]: { ...match[side], ...patch },
     });
   };
+
+  const triggerEvent = (type: NotificationType, title: string) => {
+    const team = notifSide === 'blue' ? match.blueTeam : match.redTeam;
+    onUpdate({
+      notification: {
+        id: Date.now(),
+        type,
+        side: notifSide,
+        title,
+        subtitle: `${team.shortName} • ${notifSide === 'blue' ? 'BLUE SIDE' : 'RED SIDE'}`,
+        triggeredAt: Date.now(),
+      },
+    });
+  };
+
+  // Operator Keyboard Hotkeys (disabled while typing in inputs)
+  useEffect(() => {
+    if (!hotkeysEnabled) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const k = e.key.toLowerCase();
+      if (k === 'q') {
+        e.preventDefault();
+        onUpdate({ blueTeam: { ...match.blueTeam, kills: match.blueTeam.kills + 1 } });
+      } else if (k === 'a') {
+        e.preventDefault();
+        onUpdate({ blueTeam: { ...match.blueTeam, kills: Math.max(0, match.blueTeam.kills - 1) } });
+      } else if (k === 'e') {
+        e.preventDefault();
+        onUpdate({ redTeam: { ...match.redTeam, kills: match.redTeam.kills + 1 } });
+      } else if (k === 'd') {
+        e.preventDefault();
+        onUpdate({ redTeam: { ...match.redTeam, kills: Math.max(0, match.redTeam.kills - 1) } });
+      } else if (k === ' ') {
+        e.preventDefault();
+        const cur = getCurrentTimerSeconds(match);
+        onUpdate({ timerSeconds: cur, timerRunning: !match.timerRunning, timerUpdatedAt: Date.now() });
+      } else if (k === '1') {
+        onUpdate({ blueTeam: { ...match.blueTeam, turrets: Math.min(9, match.blueTeam.turrets + 1) } });
+      } else if (k === '2') {
+        onUpdate({ redTeam: { ...match.redTeam, turrets: Math.min(9, match.redTeam.turrets + 1) } });
+      } else if (k === '3') {
+        onUpdate({ blueTeam: { ...match.blueTeam, lords: Math.min(15, match.blueTeam.lords + 1) } });
+      } else if (k === '4') {
+        onUpdate({ redTeam: { ...match.redTeam, lords: Math.min(15, match.redTeam.lords + 1) } });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [hotkeysEnabled, match, onUpdate]);
 
   const handleToggleTimer = () => {
     const current = getCurrentTimerSeconds(match);
@@ -408,6 +478,76 @@ export const MatchControls: React.FC<MatchControlsProps> = ({
           '#dc2626',
         )}
       </div>
+
+      {/* Live Event Notification Triggers & Keyboard Hotkeys Bar */}
+      <section className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
+            <Flame size={14} className="text-[var(--accent-primary)]" />
+            Live Banner:
+          </span>
+
+          <div className="inline-flex p-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+            <button
+              type="button"
+              onClick={() => setNotifSide('blue')}
+              className={`px-2 py-1 rounded text-[11px] font-bold cursor-pointer ${
+                notifSide === 'blue' ? 'bg-[#2563EB] text-white' : 'text-[var(--text-muted)]'
+              }`}
+            >
+              {match.blueTeam.shortName}
+            </button>
+            <button
+              type="button"
+              onClick={() => setNotifSide('red')}
+              className={`px-2 py-1 rounded text-[11px] font-bold cursor-pointer ${
+                notifSide === 'red' ? 'bg-[#DC2626] text-white' : 'text-[var(--text-muted)]'
+              }`}
+            >
+              {match.redTeam.shortName}
+            </button>
+          </div>
+
+          {(
+            [
+              { type: 'first-blood', label: 'First Blood' },
+              { type: 'turtle', label: 'Turtle Slain' },
+              { type: 'lord', label: 'Lord Slain' },
+              { type: 'wipe-out', label: 'Wipe Out' },
+              { type: 'savage', label: 'Savage!' },
+            ] as const
+          ).map((ev) => (
+            <button
+              key={ev.type}
+              type="button"
+              onClick={() => triggerEvent(ev.type, ev.label.toUpperCase())}
+              className="studio-focus px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] active:scale-95 transition cursor-pointer"
+            >
+              {ev.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setHotkeysEnabled((v) => !v)}
+            className={`studio-focus inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+              hotkeysEnabled
+                ? 'bg-[var(--status-live-bg)] text-[var(--status-live)] border-[var(--status-live)]/30'
+                : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border-subtle)]'
+            }`}
+          >
+            <Keyboard size={13} />
+            Hotkeys {hotkeysEnabled ? 'ON' : 'OFF'}
+          </button>
+          {hotkeysEnabled && (
+            <span className="text-[11px] font-mono-data text-[var(--text-muted)]">
+              Q/A: Blue Kill • E/D: Red Kill • Space: Timer • 1/2: Turret • 3/4: Lord
+            </span>
+          )}
+        </div>
+      </section>
     </div>
   );
 };

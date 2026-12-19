@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Calendar,
   Check,
   Copy,
   ExternalLink,
@@ -23,11 +24,13 @@ import { PostDraftRenderer } from '@/components/PostDraftRenderer';
 import { PostGameControls } from '@/components/PostGameControls';
 import { PostGameDesigner } from '@/components/PostGameDesigner';
 import { PostGameRenderer } from '@/components/PostGameRenderer';
+import { ProfileManager } from '@/components/ProfileManager';
+import { SchedulePanel } from '@/components/SchedulePanel';
 import { ScoreboardRenderer } from '@/components/ScoreboardRenderer';
 import { useHeroMedia } from '@/hooks/useHeroMedia';
 import { useOverlayStore } from '@/hooks/useOverlayStore';
 
-type SceneId = 'scoreboard' | 'draft' | 'postdraft' | 'postgame';
+type SceneId = 'scoreboard' | 'draft' | 'postdraft' | 'postgame' | 'schedule';
 type ScoreboardTab = 'operator' | 'designer' | 'ocr';
 
 interface SceneMeta {
@@ -72,6 +75,14 @@ const SCENES: SceneMeta[] = [
     icon: <Trophy size={16} />,
     summary: 'Post-game stats table (KDA, Gold, Damage, Builds) & MVP spotlight.',
   },
+  {
+    id: 'schedule',
+    label: 'Schedule',
+    route: '/overlay/schedule',
+    ready: true,
+    icon: <Calendar size={16} />,
+    summary: 'Tournament matchday schedule & live scores.',
+  },
 ];
 
 export const ControlPanelPage: React.FC = () => {
@@ -82,6 +93,8 @@ export const ControlPanelPage: React.FC = () => {
     updateTheme,
     updateDraft,
     updatePostGame,
+    updateSchedule,
+    replaceFullState,
     resetAll,
     uploadImage,
   } = useOverlayStore();
@@ -164,8 +177,10 @@ export const ControlPanelPage: React.FC = () => {
           </nav>
         </div>
 
-        {/* Rail Footer: Live Status + Reset */}
+        {/* Rail Footer: Profiles + Live Status + Reset */}
         <div className="hidden lg:block p-3 border-t border-[var(--border-subtle)] space-y-2.5">
+          <ProfileManager currentState={state} onLoadProfile={replaceFullState} />
+
           <div
             className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 ${
               mode === 'ws'
@@ -208,46 +223,48 @@ export const ControlPanelPage: React.FC = () => {
                 {activeScene.label}
               </h2>
 
-              <div className="inline-flex p-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
-                <button
-                  type="button"
-                  onClick={() => setTab('operator')}
-                  className={`studio-focus inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
-                    tab === 'operator'
-                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <Gamepad2 size={14} />
-                  {scene === 'postdraft' ? 'Preview' : 'Operator'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('designer')}
-                  className={`studio-focus inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
-                    tab === 'designer'
-                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <Paintbrush size={14} />
-                  Layout & Theme Designer
-                </button>
-                {scene === 'scoreboard' && (
+              {scene !== 'schedule' && (
+                <div className="inline-flex p-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
                   <button
                     type="button"
-                    onClick={() => setTab('ocr')}
+                    onClick={() => setTab('operator')}
                     className={`studio-focus inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
-                      tab === 'ocr'
-                        ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-xs'
+                      tab === 'operator'
+                        ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    <ScanLine size={14} />
-                    Auto-OCR
+                    <Gamepad2 size={14} />
+                    {scene === 'postdraft' ? 'Preview' : 'Operator'}
                   </button>
-                )}
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab('designer')}
+                    className={`studio-focus inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+                      tab === 'designer'
+                        ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <Paintbrush size={14} />
+                    Layout & Theme Designer
+                  </button>
+                  {scene === 'scoreboard' && (
+                    <button
+                      type="button"
+                      onClick={() => setTab('ocr')}
+                      className={`studio-focus inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+                        tab === 'ocr'
+                          ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-xs'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <ScanLine size={14} />
+                      Auto-OCR
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* OBS Browser Source Strip */}
@@ -423,6 +440,21 @@ export const ControlPanelPage: React.FC = () => {
                 </section>
               </div>
             )
+          ) : scene === 'schedule' ? (
+            <SchedulePanel
+              schedule={state.schedule}
+              match={state.match}
+              centerLogoUrl={state.draft.style.centerLogoUrl}
+              onUpdateSchedule={updateSchedule}
+              onLoadMatchToScoreboard={(item) => {
+                updateMatch({
+                  blueTeam: { ...state.match.blueTeam, shortName: item.teamA, seriesScore: item.scoreA },
+                  redTeam: { ...state.match.redTeam, shortName: item.teamB, seriesScore: item.scoreB },
+                });
+                setScene('scoreboard');
+                setTab('operator');
+              }}
+            />
           ) : tab === 'designer' ? (
             <PostGameDesigner
               previewView={postGameView}

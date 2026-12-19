@@ -5,6 +5,7 @@ import { DraftOverlayPage } from '@/pages/DraftOverlayPage';
 import { MvpOverlayPage } from '@/pages/MvpOverlayPage';
 import { PostDraftOverlayPage } from '@/pages/PostDraftOverlayPage';
 import { PostGameOverlayPage } from '@/pages/PostGameOverlayPage';
+import { ScheduleOverlayPage } from '@/pages/ScheduleOverlayPage';
 import { ScoreboardOverlayPage } from '@/pages/ScoreboardOverlayPage';
 import './index.css';
 
@@ -24,6 +25,9 @@ function App() {
   }
   if (pathname.startsWith('/overlay/mvp')) {
     return <MvpOverlayPage />;
+  }
+  if (pathname.startsWith('/overlay/schedule')) {
+    return <ScheduleOverlayPage />;
   }
   return <ControlPanelPage />;
 }

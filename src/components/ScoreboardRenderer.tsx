@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Coins, Crown, Shield } from 'lucide-react';
+import { Coins, Crown, Flame, Shield, Skull, Swords, Zap } from 'lucide-react';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, WIDGET_IDS } from '@shared/presets';
 import type { MatchData, ThemeConfig, WidgetId, WidgetStyle } from '@shared/types';
 
@@ -59,6 +59,17 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [displaySeconds, setDisplaySeconds] = useState(match.timerSeconds);
+  const [activeNotifId, setActiveNotifId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const notif = match.notification;
+    if (!notif || !notif.triggeredAt) return;
+    const age = Date.now() - notif.triggeredAt;
+    if (age > 4700) return;
+    setActiveNotifId(notif.id);
+    const t = setTimeout(() => setActiveNotifId(null), Math.max(200, 4600 - age));
+    return () => clearTimeout(t);
+  }, [match.notification]);
   const dragRef = useRef<{
     mode: 'move' | 'resize';
     id: WidgetId;
@@ -373,6 +384,54 @@ export const ScoreboardRenderer: React.FC<ScoreboardRendererProps> = ({
             </div>
           );
         })}
+        {/* Live CSS Event Notification Banner (< 5KB, GPU-friendly) */}
+        {!editable && match.notification && activeNotifId === match.notification.id && (() => {
+          const notif = match.notification;
+          const accent = notif.side === 'blue' ? match.blueTeam.color || '#38bdf8' : match.redTeam.color || '#f43f5e';
+          const IconComp =
+            notif.type === 'lord'
+              ? Crown
+              : notif.type === 'turtle'
+                ? TurtleIcon
+                : notif.type === 'first-blood'
+                  ? Swords
+                  : notif.type === 'wipe-out'
+                    ? Skull
+                    : notif.type === 'savage'
+                      ? Flame
+                      : Zap;
+          return (
+            <div
+              key={notif.id}
+              className="live-notif-banner absolute left-1/2 pointer-events-none flex items-center gap-4 px-7 py-3 rounded-xl overflow-hidden"
+              style={{
+                top: 122,
+                zIndex: 80,
+                backgroundColor: 'rgba(10, 14, 24, 0.94)',
+                border: `2px solid ${accent}`,
+                boxShadow: `0 12px 32px rgba(0,0,0,0.55), 0 0 24px ${accent}44`,
+              }}
+            >
+              <div
+                className="w-12 h-12 rounded-lg flex items-center justify-center shrink-0"
+                style={{ backgroundColor: `${accent}26`, color: accent }}
+              >
+                <IconComp size={26} />
+              </div>
+              <div>
+                <div className="text-3xl font-black uppercase tracking-wider leading-none text-white">
+                  {notif.title}
+                </div>
+                <div
+                  className="text-sm font-extrabold uppercase tracking-[0.2em] mt-1"
+                  style={{ color: accent }}
+                >
+                  {notif.subtitle}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import {
   normalizeDraft,
   normalizeMatch,
   normalizePostGame,
+  normalizeSchedule,
   normalizeTheme,
 } from '@shared/presets';
 import type {
@@ -12,6 +13,7 @@ import type {
   MatchData,
   OverlayState,
   PostGameData,
+  ScheduleData,
   ServerMessage,
   ThemeConfig,
 } from '@shared/types';
@@ -31,6 +33,7 @@ function loadLocalFallback(): OverlayState {
           theme: normalizeTheme(parsed.theme),
           draft: normalizeDraft(parsed.draft),
           postGame: normalizePostGame(parsed.postGame),
+          schedule: normalizeSchedule(parsed.schedule),
         };
       }
     }
@@ -86,6 +89,7 @@ export function useOverlayStore() {
                 theme: normalizeTheme(msg.payload.theme),
                 draft: normalizeDraft(msg.payload.draft),
                 postGame: normalizePostGame(msg.payload.postGame),
+                schedule: normalizeSchedule(msg.payload.schedule),
               };
               setState(normalized);
               try {
@@ -203,6 +207,38 @@ export function useOverlayStore() {
     [syncOut],
   );
 
+  const updateSchedule = useCallback(
+    (patch: Partial<ScheduleData>) => {
+      setState((prev) => {
+        const nextSchedule = normalizeSchedule({ ...prev.schedule, ...patch });
+        const next: OverlayState = {
+          ...prev,
+          schedule: nextSchedule,
+          updatedAt: Date.now(),
+        };
+        syncOut(next, { type: 'schedule:update', payload: patch });
+        return next;
+      });
+    },
+    [syncOut],
+  );
+
+  const replaceFullState = useCallback(
+    (incoming: OverlayState) => {
+      const normalized: OverlayState = {
+        match: normalizeMatch(incoming.match),
+        theme: normalizeTheme(incoming.theme),
+        draft: normalizeDraft(incoming.draft),
+        postGame: normalizePostGame(incoming.postGame),
+        schedule: normalizeSchedule(incoming.schedule),
+        updatedAt: Date.now(),
+      };
+      setState(normalized);
+      syncOut(normalized, { type: 'state:update', payload: normalized });
+    },
+    [syncOut],
+  );
+
   const resetAll = useCallback(() => {
     const fresh = createDefaultState();
     setState(fresh);
@@ -237,6 +273,8 @@ export function useOverlayStore() {
     updateTheme,
     updateDraft,
     updatePostGame,
+    updateSchedule,
+    replaceFullState,
     resetAll,
     uploadImage,
   };

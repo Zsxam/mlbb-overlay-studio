@@ -11,6 +11,17 @@ export interface TeamData {
   lords: number;
 }
 
+export type NotificationType = 'first-blood' | 'turtle' | 'lord' | 'wipe-out' | 'savage';
+
+export interface LiveNotification {
+  id: number;
+  type: NotificationType;
+  side: 'blue' | 'red';
+  title: string;
+  subtitle: string;
+  triggeredAt: number;
+}
+
 export interface MatchData {
   tournamentTitle: string;
   bestOf: 1 | 3 | 5 | 7;
@@ -20,6 +31,7 @@ export interface MatchData {
   timerUpdatedAt: number;
   blueTeam: TeamData;
   redTeam: TeamData;
+  notification?: LiveNotification | null;
 }
 
 export type WidgetId =
@@ -244,11 +256,33 @@ export interface PostGameData {
   style: PostGameStyleConfig;
 }
 
+export interface ScheduleMatchItem {
+  id: string;
+  time: string;
+  teamA: string;
+  teamB: string;
+  scoreA: number;
+  scoreB: number;
+  bo: string;
+  status: 'upcoming' | 'live' | 'finished';
+}
+
+export interface ScheduleData {
+  title: string;
+  subtitle: string;
+  matches: ScheduleMatchItem[];
+  bgColor: string;
+  bgOpacity: number;
+  accentColor: string;
+  fontFamily: string;
+}
+
 export interface OverlayState {
   match: MatchData;
   theme: ThemeConfig;
   draft: DraftData;
   postGame: PostGameData;
+  schedule: ScheduleData;
   updatedAt: number;
 }
 
@@ -258,6 +292,7 @@ export type ClientMessage =
   | { type: 'theme:update'; payload: ThemeConfig }
   | { type: 'draft:update'; payload: Partial<DraftData> }
   | { type: 'postgame:update'; payload: Partial<PostGameData> }
+  | { type: 'schedule:update'; payload: Partial<ScheduleData> }
   | { type: 'state:reset' };
 
 export type ServerMessage =
