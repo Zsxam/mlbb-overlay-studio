@@ -49,5 +49,5 @@ npm start
 - [x] Draft Pick & Ban Broadcast Overlay (6-Ban, 10-Ban & Global Ban)
 - [x] Auto-Synced Post-Draft Matchup Overlay (Top-Bottom, Left-Right Cam, 5v5 Lane)
 - [x] After Match Stats Table & MVP Spotlight (`/overlay/postgame` & `/overlay/mvp`)
-- [ ] Optional Lightweight Screen-Region OCR Bridge
+- [x] Built-in Browser Auto-OCR with Visual ROI Editor & `profile_MLBB.json` Import
 - [ ] Single-Executable Desktop Release (`.exe`)

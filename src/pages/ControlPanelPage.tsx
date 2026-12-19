@@ -8,6 +8,7 @@ import {
   Paintbrush,
   Radio,
   RotateCcw,
+  ScanLine,
   ShieldAlert,
   Swords,
   Trophy,
@@ -17,6 +18,7 @@ import { DraftDesigner } from '@/components/DraftDesigner';
 import { DraftRenderer } from '@/components/DraftRenderer';
 import { LayoutEditor } from '@/components/LayoutEditor';
 import { MatchControls } from '@/components/MatchControls';
+import { OcrPanel } from '@/components/OcrPanel';
 import { PostDraftRenderer } from '@/components/PostDraftRenderer';
 import { PostGameControls } from '@/components/PostGameControls';
 import { PostGameDesigner } from '@/components/PostGameDesigner';
@@ -26,7 +28,7 @@ import { useHeroMedia } from '@/hooks/useHeroMedia';
 import { useOverlayStore } from '@/hooks/useOverlayStore';
 
 type SceneId = 'scoreboard' | 'draft' | 'postdraft' | 'postgame';
-type ScoreboardTab = 'operator' | 'designer';
+type ScoreboardTab = 'operator' | 'designer' | 'ocr';
 
 interface SceneMeta {
   id: SceneId;
@@ -137,7 +139,10 @@ export const ControlPanelPage: React.FC = () => {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setScene(item.id)}
+                  onClick={() => {
+                    setScene(item.id);
+                    if (item.id !== 'scoreboard' && tab === 'ocr') setTab('operator');
+                  }}
                   className={`studio-focus flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap cursor-pointer ${
                     active
                       ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] font-semibold'
@@ -228,6 +233,20 @@ export const ControlPanelPage: React.FC = () => {
                   <Paintbrush size={14} />
                   Layout & Theme Designer
                 </button>
+                {scene === 'scoreboard' && (
+                  <button
+                    type="button"
+                    onClick={() => setTab('ocr')}
+                    className={`studio-focus inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+                      tab === 'ocr'
+                        ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-xs'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <ScanLine size={14} />
+                    Auto-OCR
+                  </button>
+                )}
               </div>
             </div>
 
@@ -293,6 +312,8 @@ export const ControlPanelPage: React.FC = () => {
                   onUpdate={updateMatch}
                   onUploadImage={uploadImage}
                 />
+              ) : tab === 'ocr' ? (
+                <OcrPanel match={state.match} onUpdateMatch={updateMatch} />
               ) : (
                 <LayoutEditor
                   match={state.match}
